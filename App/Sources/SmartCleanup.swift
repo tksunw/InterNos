@@ -167,21 +167,34 @@ struct CleanupProfile: Sendable {
     var name: String
     var maxInputLength: Int
     var validation: CleanupValidation
+    /// What the deadline grows by per input character, on top of the
+    /// coordinator's constant.
+    var millisecondsPerCharacter = 2
 
     static let foundationModel = CleanupProfile(
         name: "apple", maxInputLength: SmartCleanupCoordinator.maxInputLength, validation: .foundationModel)
 
-    /// ponytail: measured, not derived. S1-mini Q4_K_M on an M4 through llama.cpp
-    /// 1.1.0 (2026-12-04): 469 chars 0.96 s, 1,140 chars 2.35 s, 2,291 chars 4.6 s,
-    /// against limit(for:) of 2.94 / 4.28 / 6.58 s, so about 2 ms per character
-    /// and the 2 s constant is the whole margin. One M2 Air point (field test
-    /// 2026-12-05): 754 chars of ordinary prose in 1.73 s, against 1.39 s for
-    /// the same text on the M4, so an M2 is about 1.25 times slower and 1,500
-    /// should cost it near 3.5 s of the 5 s allowed. It was 1,000 until a first
-    /// real long dictation (1,346 chars) got no cleanup at all. Going higher
-    /// wants an M2 measurement near the cap, not this extrapolation: the M4's
-    /// 2,291-char figure times 1.25 leaves under a second.
-    static let s1mini = CleanupProfile(name: "s1-mini", maxInputLength: 1500, validation: .s1mini)
+    /// ponytail: measured, not derived. S1-mini Q4_K_M through llama.cpp, time
+    /// against limit(for:):
+    ///   M4 (2026-12-04/05): 469 chars 0.96 s of 2.94, 1,490 chars 2.5-2.7 s of
+    ///     4.98, 2,291 chars 4.6 s of 6.58.
+    ///   M2 Air, field (2026-12-05): 726 chars 1.49 s, 754 chars 1.73 s (both of
+    ///     3.5), 1,349 chars 3.21 s of 4.70.
+    ///   Same M4 under load (load average 6-7): 1,990 chars 3.5 to 4.4 s.
+    /// So an M2 costs 2.05 to 2.4 ms per character and a busy Mac a third more.
+    /// At 2 ms per character the 2 s constant was the whole margin, and at
+    /// 2,000 characters an M2 would have had about 1 s of it, less than the
+    /// spread between two runs of the same text. A miss is the worst outcome
+    /// (the full wait, then filler removal only), so this engine's deadline
+    /// grows by 3 ms per character: 8 s at the cap, for a cost near 5 s on an
+    /// M2. Both numbers are tuned, not derived; an M1 is unmeasured.
+    /// Do not raise the cap further on arithmetic. The model card's ceiling
+    /// (about 1,000 tokens in) and S1MiniRuntime.contextTokens are the next
+    /// walls, and one rejected token already discards the whole cleanup:
+    /// validate by sentence before going up.
+    /// History: 1,000 (beta.1), 1,500 (beta.2), 2,000 and 3 ms (3.0.0).
+    static let s1mini = CleanupProfile(
+        name: "s1-mini", maxInputLength: 2000, validation: .s1mini, millisecondsPerCharacter: 3)
 }
 
 /// Wraps a cleaner with the product's safety bounds: input size cap, hard
@@ -209,7 +222,9 @@ struct SmartCleanupCoordinator: SmartCleaning {
 
     /// Generation time scales with length; a fixed deadline would keep biasing
     /// the race toward whatever output was shortest.
-    func limit(for text: String) -> Duration { deadline + .milliseconds(text.count * 2) }
+    func limit(for text: String) -> Duration {
+        deadline + .milliseconds(text.count * profile.millisecondsPerCharacter)
+    }
 
     func prepare(mode: CleanupMode) { cleaner.prepare(mode: mode) }
 

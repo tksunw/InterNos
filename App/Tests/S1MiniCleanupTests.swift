@@ -266,6 +266,16 @@ final class CleanupEngineRoutingTests: XCTestCase {
         XCTAssertTrue(apple.prepared.isEmpty)
     }
 
+    /// The S1-mini deadline grows faster with length: its cap is four times the
+    /// Apple engine's and an M2 needs about 2.4 ms per character.
+    func testEachProfileHasItsOwnDeadlineSlope() {
+        let text = String(repeating: "a", count: 1000)
+        let apple = SmartCleanupCoordinator(cleaner: TrackingCleaner(output: text))
+        let s1 = SmartCleanupCoordinator(cleaner: TrackingCleaner(output: text), profile: .s1mini)
+        XCTAssertEqual(apple.limit(for: text), .seconds(4))
+        XCTAssertEqual(s1.limit(for: text), .seconds(5))
+    }
+
     func testEachProfileHasItsOwnInputCap() async {
         let text = String(repeating: "word ", count: 160) // 800 characters
         let apple = TrackingCleaner(output: text)

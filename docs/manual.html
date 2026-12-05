@@ -59,7 +59,7 @@ nav.toc a:hover { text-decoration: underline; }
 <main>
 
 <h1>Internos User Manual</h1>
-<p class="tagline">For Internos 2.0. Everything in this manual happens on your Mac. Nothing you say or type is sent anywhere.</p>
+<p class="tagline">For Internos 3.0. Everything in this manual happens on your Mac. Nothing you say or type is sent anywhere.</p>
 
 <nav class="toc" aria-label="Contents">
 <strong>Contents</strong>
@@ -179,11 +179,17 @@ nav.toc a:hover { text-decoration: underline; }
 <p><strong>Cleanup model</strong>, under the level, picks which on-device model does the tidying:</p>
 <ul>
 <li><strong>Apple Intelligence</strong> (default): everything described above.</li>
-<li><strong>S1-mini by Superwhisper</strong>: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: &ldquo;three fifteen p m&rdquo; becomes &ldquo;3:15pm&rdquo;, &ldquo;jane at example dot com&rdquo; becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,500 characters.</li>
+<li><strong>S1-mini by Superwhisper</strong>: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: &ldquo;three fifteen p m&rdquo; becomes &ldquo;3:15pm&rdquo;, &ldquo;jane at example dot com&rdquo; becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 2,000 characters (a little over two minutes of speech).</li>
 </ul>
 <p>With S1-mini, <strong>Light</strong> writes standard English and keeps contractions (&ldquo;I can&rsquo;t&rdquo;); <strong>Polished</strong> writes them out (&ldquo;I cannot&rdquo;).</p>
 <p>S1-mini needs its model file, a one-time 484 MB download. Select it, click <strong>Download</strong>, and wait for &ldquo;Installed&rdquo;. The download comes from Hugging Face and is the only thing this feature ever fetches; after that the model runs on your Mac and your dictation goes nowhere. <strong>Remove</strong> deletes the file. Until it is installed, cleanup removes filler words only.</p>
 <p>Check numbers and addresses S1-mini has formatted before you send them. It is right most of the time and occasionally wrong in ways Internos cannot detect, for example an email address with a space where a dot should be. <strong>Copy Last Raw Dictation</strong> always has what was actually recognized.</p>
+<p>Three more things to know about S1-mini:</p>
+<ul>
+<li>It applies your spoken corrections. &ldquo;No allergies, wait, scratch that, a mild penicillin allergy&rdquo; comes out as &ldquo;A mild penicillin allergy.&rdquo; That is the point of it, but it means you cannot dictate those words literally while it is on.</li>
+<li>When a pause makes the recognizer end a sentence early, S1-mini joins the stray piece to a neighbouring sentence, and sometimes to the wrong one. Reread long dictations for a clause that moved.</li>
+<li>Identifiers spelled out character by character (serial numbers, checksums, licence keys) can come back with their hyphens in the wrong places. Check them, or dictate them with cleanup off.</li>
+</ul>
 
 <h2 id="commandmode">Command mode</h2>
 <p>Command mode rewrites text you've selected, using a spoken instruction. It works in any app that exposes its text to macOS accessibility.</p>

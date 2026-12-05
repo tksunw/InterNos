@@ -142,7 +142,8 @@ enum S1MiniModelFile {
 final class S1MiniRuntime: @unchecked Sendable {
     static let shared = S1MiniRuntime()
 
-    /// Prompt plus answer for a 1,500-character dictation is about 1,100 tokens;
+    /// Prompt plus answer for a 2,000-character dictation is about 1,400 tokens
+    /// of ordinary prose (a denser text that does not fit is skipped, see `run`);
     /// the model's own 40,960 default costs 4.6 GB of KV cache (measured
     /// 2026-12-04), this costs about 570 MB resident in total.
     static let contextTokens: Int32 = 2048

@@ -1,6 +1,6 @@
 # Internos User Manual
 
-*For Internos 2.0. Everything in this manual happens on your Mac. Nothing you say or type is sent anywhere.*
+*For Internos 3.0. Everything in this manual happens on your Mac. Nothing you say or type is sent anywhere.*
 
 ## What Internos is
 
@@ -122,13 +122,19 @@ Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unava
 **Cleanup model**, under the level, picks which on-device model does the tidying:
 
 - **Apple Intelligence** (default): everything described above.
-- **S1-mini by Superwhisper**: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: "three fifteen p m" becomes "3:15pm", "jane at example dot com" becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,500 characters.
+- **S1-mini by Superwhisper**: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: "three fifteen p m" becomes "3:15pm", "jane at example dot com" becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 2,000 characters (a little over two minutes of speech).
 
 With S1-mini, **Light** writes standard English and keeps contractions ("I can't"); **Polished** writes them out ("I cannot").
 
 S1-mini needs its model file, a one-time 484 MB download. Select it, click **Download**, and wait for "Installed". The download comes from Hugging Face and is the only thing this feature ever fetches; after that the model runs on your Mac and your dictation goes nowhere. **Remove** deletes the file. Until it is installed, cleanup removes filler words only.
 
 Check numbers and addresses S1-mini has formatted before you send them. It is right most of the time and occasionally wrong in ways Internos cannot detect, for example an email address with a space where a dot should be. **Copy Last Raw Dictation** always has what was actually recognized.
+
+Three more things to know about S1-mini:
+
+- It applies your spoken corrections. "No allergies, wait, scratch that, a mild penicillin allergy" comes out as "A mild penicillin allergy." That is the point of it, but it means you cannot dictate those words literally while it is on.
+- When a pause makes the recognizer end a sentence early, S1-mini joins the stray piece to a neighbouring sentence, and sometimes to the wrong one. Reread long dictations for a clause that moved.
+- Identifiers spelled out character by character (serial numbers, checksums, licence keys) can come back with their hyphens in the wrong places. Check them, or dictate them with cleanup off.
 
 ## Command mode
 

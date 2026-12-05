@@ -6,6 +6,8 @@ All notable changes to Internos are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-05
+
 ### Added
 - A second smart-cleanup model: **S1-mini by Superwhisper** (Settings →
   Processing → Cleanup model). It is a small text normalizer built for
@@ -20,8 +22,8 @@ All notable changes to Internos are documented here. The format follows
   from Hugging Face that starts only when you click Download in Settings; it is
   checked against a fixed SHA-256 before it is used and can be removed from the
   same place. See PRIVACY.md.
-- Dictations up to 1,500 characters are cleaned with S1-mini (the Apple model's
-  limit stays 500).
+- Dictations up to 2,000 characters, a little over two minutes of speech, are
+  cleaned with S1-mini (the Apple model's limit stays 500).
 - S1-mini never adds line breaks of its own: a dictation comes back with the
   breaks you asked for ("new line", "new paragraph") and no others.
 
@@ -39,6 +41,14 @@ All notable changes to Internos are documented here. The format follows
   can detect fall back to your words with filler removed. Check formatted
   numbers and addresses before sending them; Copy Last Raw Dictation always has
   what was recognized.
+- When a pause makes the recognizer end a sentence early, S1-mini may attach the
+  stray clause to the wrong neighbouring sentence. Identifiers spelled out
+  character by character (serial numbers, checksums) can come back with hyphens
+  in the wrong places.
+- S1-mini applies spoken corrections, so "wait, scratch that" inside a dictation
+  removes what came before it and cannot be dictated literally.
+- Timing is measured on M2 and M4 Macs. On a slower Mac the longest dictations
+  may wait several seconds and then fall back to filler removal.
 
 ## [2.4.1] - 2026-10-31
 
@@ -449,7 +459,8 @@ Initial release.
 - Menu bar shell, settings (hotkey, activation mode, microphone, sounds),
   permission onboarding, and speech model download UI.
 
-[Unreleased]: https://github.com/tksunw/InterNos/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/tksunw/InterNos/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/tksunw/InterNos/compare/v2.4.1...v3.0.0
 [2.4.1]: https://github.com/tksunw/InterNos/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/tksunw/InterNos/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/tksunw/InterNos/compare/v2.3.0...v2.3.1

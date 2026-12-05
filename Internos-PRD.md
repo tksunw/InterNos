@@ -109,6 +109,25 @@ replacement output is never re-processed or sent to the model:
 - **Volatile last-transcript recovery** — Copy/Paste/Copy Raw/Clear Last Dictation
   menu items backed by a memory-only store (deliberately not a persisted history).
 
+### Implemented in 3.0 (2026-12): second cleanup engine
+
+- **S1-mini by Superwhisper as an optional cleanup model.** Field use kept
+  finding oddities in the Foundation Models cleanup, a chat model being asked
+  to behave as an editor. S1-mini is a 0.6B open-weights text normalizer built
+  for dictation: it does not answer or refuse, and it writes numbers, dates,
+  times, money, addresses and URLs in written form. It runs in-process on an
+  embedded llama.cpp; the 484 MB model is an opt-in download, pinned by commit
+  and SHA-256. Apple Intelligence stays the default and cleanup stays Off by
+  default.
+- **This reverses one line of section 2 for cleanup only.** The objection there
+  to bundled third-party models is about transcription: large, not OS-integrated,
+  not kept current by Apple. Transcription is unchanged and still Apple's.
+  For cleanup the trade was accepted (decided 2026-12-04): 14 MB of runtime in
+  every build, a model the user chooses to fetch, and a second engine to keep
+  tested, in return for a cleanup pass that behaves like an editor.
+- **Network:** the model download is the third and last network use, beside
+  the update check and update download. Nothing is fetched in the dictation path.
+
 ### Stretch (v2+, not built)
 
 - **Command mode** — a separate hotkey to transform highlighted text by voice (rewrite / fix / translate), inserting inline or replacing the selection. This is Wispr Flow's "Command Mode." Explicitly a **v2+ non-goal** for now, but named so the architecture doesn't preclude it.

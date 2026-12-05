@@ -20,8 +20,10 @@ All notable changes to Internos are documented here. The format follows
   from Hugging Face that starts only when you click Download in Settings; it is
   checked against a fixed SHA-256 before it is used and can be removed from the
   same place. See PRIVACY.md.
-- Dictations up to 1,000 characters are cleaned with S1-mini (the Apple model's
+- Dictations up to 1,500 characters are cleaned with S1-mini (the Apple model's
   limit stays 500).
+- S1-mini never adds line breaks of its own: a dictation comes back with the
+  breaks you asked for ("new line", "new paragraph") and no others.
 
 ### Changed
 - Apple Intelligence remains the default cleanup model and smart cleanup

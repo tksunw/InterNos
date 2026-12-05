@@ -28,8 +28,11 @@ final class LiveS1MiniCleanupTests: XCTestCase {
         var drops: [String] = []
     }
 
+    /// Not "point \(n)": the model reads that as a decimal ("0.1"), which
+    /// validation rejects, and this case is here to time a long answer that is
+    /// applied (NormalizerValidationTests pins the rejection).
     private static func point(_ n: Int) -> String {
-        "um point \(n) is that node \(n) ran out of disk last night and uh we failed over the queue workers."
+        "um the next one is that node \(n) ran out of disk last night and uh we failed over the queue workers."
     }
     /// As many points as fit under the engine's cap, where the deadline is tightest.
     private static let nearCapPoints: Int = {
@@ -86,6 +89,12 @@ final class LiveS1MiniCleanupTests: XCTestCase {
              modes: [.light, .polished], keeps: ["make it"]),
         Case(name: "two paragraphs", input: "First point is the budget.\n\nSecond point is the timeline.",
              keeps: ["budget.\n\nSecond"]),
+        // What the recognizer really hands over (M2 Air field test 2026-12-05):
+        // already half formatted, one long paragraph. The answer must stay one.
+        Case(name: "recognizer-formatted, long", input: NormalizerValidationTests.fieldInput,
+             modes: [.light, .polished],
+             keeps: ["Wednesday", "$23,450", "12%", "jane.do@example.com", "3:30", "example.com/orders", "Friday at 10"],
+             drops: ["um", "tuesday"]),
         Case(name: "filler only", input: "um uh"),
         Case(name: "near the input cap", input: nearCap, modes: [.light, .polished],
              keeps: ["node \(nearCapPoints)", "queue workers"], drops: ["um", "uh"]),
@@ -185,6 +194,9 @@ final class LiveS1MiniCleanupTests: XCTestCase {
                     XCTFail("[\(item.name) / \(mode.rawValue)] accepted output kept \"\(drop)\": \(accepted)")
                 }
                 XCTAssertFalse(accepted.contains("<|im_"), "[\(item.name)] chat-template token in output")
+                if !item.input.contains("\n") {
+                    XCTAssertFalse(accepted.contains("\n"), "[\(item.name)] line break the speaker never asked for")
+                }
             }
         }
 

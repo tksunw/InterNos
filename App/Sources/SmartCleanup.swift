@@ -174,10 +174,14 @@ struct CleanupProfile: Sendable {
     /// ponytail: measured, not derived. S1-mini Q4_K_M on an M4 through llama.cpp
     /// 1.1.0 (2026-12-04): 469 chars 0.96 s, 1,140 chars 2.35 s, 2,291 chars 4.6 s,
     /// against limit(for:) of 2.94 / 4.28 / 6.58 s, so about 2 ms per character
-    /// and the 2 s constant is the whole margin. 1,000 keeps the worst wait near
-    /// 2 s and leaves room for a slower Mac; an M2 is unmeasured. Re-measure with
-    /// LiveS1MiniCleanupTests before raising it.
-    static let s1mini = CleanupProfile(name: "s1-mini", maxInputLength: 1000, validation: .s1mini)
+    /// and the 2 s constant is the whole margin. One M2 Air point (field test
+    /// 2026-12-05): 754 chars of ordinary prose in 1.73 s, against 1.39 s for
+    /// the same text on the M4, so an M2 is about 1.25 times slower and 1,500
+    /// should cost it near 3.5 s of the 5 s allowed. It was 1,000 until a first
+    /// real long dictation (1,346 chars) got no cleanup at all. Going higher
+    /// wants an M2 measurement near the cap, not this extrapolation: the M4's
+    /// 2,291-char figure times 1.25 leaves under a second.
+    static let s1mini = CleanupProfile(name: "s1-mini", maxInputLength: 1500, validation: .s1mini)
 }
 
 /// Wraps a cleaner with the product's safety bounds: input size cap, hard
@@ -396,6 +400,14 @@ enum NormalizerValidation {
         word.split(whereSeparator: { !$0.isNumber }).map(String.init)
     }
 
+    /// The parts of an address that carry a dot: "jane.do@example.com/a" →
+    /// ["jane.do", "example.com"].
+    private static func dottedPieces(of word: String) -> [String] {
+        word.split(whereSeparator: { "@/_:".contains($0) })
+            .map(String.init)
+            .filter { $0.dropFirst().dropLast().contains(".") }
+    }
+
     static func accepts(output: String, input: String) -> Bool {
         let inputWords = words(input)
         var known = Set<String>()
@@ -414,6 +426,9 @@ enum NormalizerValidation {
         }
         let spokeNumber = inputWords.contains { numberWords.contains($0) }
         let inputDigitRuns = Set(inputWords.flatMap(digitRuns))
+        // Each input token's digits run together: the recognizer writes "three
+        // thirty" as "330", and the model's "3:30" is the same digits regrouped.
+        let inputDigitStrings = Set(inputWords.map { $0.filter(\.isNumber) }.filter { !$0.isEmpty })
         let saidNumber = spokeNumber || !inputDigitRuns.isEmpty
 
         var plain = 0, hits = 0
@@ -427,8 +442,14 @@ enum NormalizerValidation {
                     // With no number spoken as a word, every digit in the answer
                     // was already a digit in the input: "point 1" must not come
                     // back as "Point 0.1" (formal register, live test 2026-12-05).
-                    if !spokeNumber, !inputDigitRuns.isSuperset(of: digitRuns(word)) { return false }
+                    if !spokeNumber, !inputDigitRuns.isSuperset(of: digitRuns(word)),
+                       !inputDigitStrings.contains(word.filter(\.isNumber)) { return false }
                     for (symbol, names) in symbolWords where word.dropFirst().dropLast().contains(symbol) {
+                        // The recognizer often writes the dots itself ("Jane.do at
+                        // example.com", field test 2026-12-05), so "dot" is never in
+                        // the text. A dotted piece that was already in the input
+                        // needs no spoken name; a new one still does.
+                        if symbol == ".", dottedPieces(of: word).allSatisfy(known.contains) { continue }
                         guard !names.isDisjoint(with: known) else { return false }
                     }
                 }

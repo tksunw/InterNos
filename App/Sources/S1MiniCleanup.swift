@@ -142,7 +142,7 @@ enum S1MiniModelFile {
 final class S1MiniRuntime: @unchecked Sendable {
     static let shared = S1MiniRuntime()
 
-    /// Prompt plus answer for a 1,000-character dictation is under 800 tokens;
+    /// Prompt plus answer for a 1,500-character dictation is about 1,100 tokens;
     /// the model's own 40,960 default costs 4.6 GB of KV cache (measured
     /// 2026-12-04), this costs about 570 MB resident in total.
     static let contextTokens: Int32 = 2048
@@ -378,9 +378,13 @@ struct S1MiniCleaner: SmartCleaning {
             Log.info("cleanup skipped, S1-mini model not installed")
             return nil
         }
-        // The model flattens line breaks (spike 2026-12-04: two paragraphs came
-        // back as one), so each line is cleaned on its own and the breaks are
-        // put back where they were.
+        // Line breaks belong to the speaker ("new line", "new paragraph"), never
+        // to the model, and it gets them wrong both ways: two short paragraphs
+        // came back as one (spike 2026-12-04) and one long paragraph came back
+        // as three (field test 2026-12-05). So each line is cleaned on its own,
+        // any break the model adds inside it is taken out, and the speaker's
+        // breaks are put back where they were. An unasked-for newline is also
+        // the one edit that can do damage: pasted into a terminal it runs the line.
         var lines: [String] = []
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.allSatisfy(\.isWhitespace) {
@@ -389,8 +393,17 @@ struct S1MiniCleaner: SmartCleaning {
             }
             guard let cleaned = await runtime.generate(styling: styling, transcript: String(line), modelURL: url)
             else { return nil }
-            lines.append(cleaned.trimmingCharacters(in: .whitespacesAndNewlines))
+            lines.append(Self.singleLine(cleaned))
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The model's answer for one line of dictation, with any line breaks it
+    /// added replaced by a space.
+    static func singleLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 }

@@ -122,7 +122,7 @@ Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unava
 **Cleanup model**, under the level, picks which on-device model does the tidying:
 
 - **Apple Intelligence** (default): everything described above.
-- **S1-mini by Superwhisper**: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: "three fifteen p m" becomes "3:15pm", "jane at example dot com" becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,000 characters.
+- **S1-mini by Superwhisper**: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: "three fifteen p m" becomes "3:15pm", "jane at example dot com" becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,500 characters.
 
 With S1-mini, **Light** writes standard English and keeps contractions ("I can't"); **Polished** writes them out ("I cannot").
 

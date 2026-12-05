@@ -26,6 +26,15 @@ final class S1MiniPromptTests: XCTestCase {
     }
 
     /// The license's naming clause: this exact name and capitalization.
+    /// Field test 2026-12-05: one dictated paragraph came back as three. Line
+    /// breaks are the speaker's to add, so the model's are taken out.
+    func testLineBreaksTheModelAddsAreRemoved() {
+        XCTAssertEqual(S1MiniCleaner.singleLine("One.\n\nTwo.\nThree."), "One. Two. Three.")
+        XCTAssertEqual(S1MiniCleaner.singleLine("  One. \r\n \n Two.  "), "One. Two.")
+        XCTAssertEqual(S1MiniCleaner.singleLine("No breaks here."), "No breaks here.")
+        XCTAssertEqual(S1MiniCleaner.singleLine("\n"), "")
+    }
+
     func testEngineLabelCarriesTheRequiredName() {
         XCTAssertEqual(CleanupEngine.s1mini.label, "S1-mini by Superwhisper")
     }
@@ -100,6 +109,55 @@ final class NormalizerValidationTests: XCTestCase {
             "The disk is at 87%, and we have 412 gigabytes left on node 3.",
             from: "the disk is at 87 percent and we have 412 gigabytes left on node 3"))
     }
+
+    /// Field test 2026-12-05 (M2 Air): the recognizer formats a good deal before
+    /// the model sees the text ("Jane.do at example.com", "330 p.m.", "12%"), so
+    /// the spoken names the address and digit rules look for are often absent.
+    /// The whole cleanup of a 754-character dictation was thrown away over it.
+    func testRecognizerFormattedInputIsAccepted() {
+        let pairs = [
+            ("Can you send the updated spreadsheet to Jane.do at example.com before 330 p.m. tomorrow?",
+             "Can you send the updated spreadsheet to jane.do@example.com before 3:30pm tomorrow?"),
+            ("It's now at example.com slash orders.", "It's now at example.com/orders."),
+            ("The call is at 1045 a.m. on the 3rd.", "The call is at 10:45am on the 3rd."),
+            ("I think we can cover it if we push the monitor order to January 15th.",
+             "I think we can cover it if we push the monitor order to January 15."),
+        ]
+        for (input, output) in pairs {
+            XCTAssertNotNil(accepted(output, from: input), "\(input) → \(output)")
+        }
+        XCTAssertNotNil(accepted(Self.fieldOutput, from: Self.fieldInput))
+    }
+
+    /// The same shapes with something the speaker never said slipped in.
+    func testRecognizerFormattedInputStillGuardsAddressesAndDigits() {
+        // A dotted name that was not in the input, with no "dot" spoken.
+        XCTAssertNil(accepted(
+            "Send it to jane.doe@example.com.", from: "Send it to Jane.do at example.com."))
+        XCTAssertNil(accepted("It's now at orders.example.com.", from: "It's now at example.com slash orders."))
+        // Regrouped digits must be the same digits.
+        XCTAssertNil(accepted("Come by before 3:45pm tomorrow.", from: "Come by before 330 p.m. tomorrow."))
+        XCTAssertNil(accepted("Come by before 13:30 tomorrow.", from: "Come by before 330 p.m. tomorrow."))
+    }
+
+    static let fieldInput = "Um, so I wanted to follow up on the budget meeting from Tuesday, actually Wednesday. "
+        + "The total for the new laptops came to $23,450, which is about 12% over what we planned. "
+        + "I think we can cover it if we push the monitor order to January 15th. "
+        + "Can you send the updated spreadsheet to Jane.do at example.com before 330 p.m. tomorrow? "
+        + "Also, you know, the vendor portal moved. It's now at example.com slash orders. "
+        + "We have 42 people starting in the 1st quarter. So we need the 1st 20 machines by the end of this month. "
+        + "I mean, if shipping slips again, we should just buy them locally. And one more thing. "
+        + "The warranty on the old ones runs out on March 3rd, so let's not wait on that. "
+        + "Let me know what you think and I'll put it on the agenda for Friday at 10."
+    static let fieldOutput = "So I wanted to follow up on the budget meeting from Wednesday. "
+        + "The total for the new laptops came to $23,450, which is about 12% over what we planned. "
+        + "I think we can cover it if we push the monitor order to January 15. "
+        + "Can you send the updated spreadsheet to jane.do@example.com before 3:30pm tomorrow? "
+        + "Also, the vendor portal moved. It's now at example.com/orders. "
+        + "We have 42 people starting in the 1st quarter, so we need the first 20 machines by the end of this month. "
+        + "If shipping slips again, we should just buy them locally. "
+        + "And one more thing, the warranty on the old ones runs out on March 3rd, so let's not wait on that. "
+        + "Let me know what you think, and I'll put it on the agenda for Friday at 10."
 
     func testAnAddressTheSpeakerNeverSpelledIsRejected() {
         XCTAssertNil(accepted("Send it to jane@example.com.", from: "send it to jane"))

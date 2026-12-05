@@ -6,9 +6,16 @@
 #   2. notarytool credentials: xcrun notarytool store-credentials internos \
 #        --apple-id <apple-id> --team-id <team-id> --password <app-specific-password>
 #
-# Degrades gracefully: without a Developer ID cert it signs with the available
-# development identity (fine for personal installs; Gatekeeper will warn others);
-# without notary credentials it skips notarization.
+# Without a Developer ID cert it signs with the available development identity
+# (fine for personal installs; Gatekeeper will warn others). Notarization is
+# required: if the credential cannot be read the script stops, because an
+# unnotarized DMG looks exactly like a good one until Gatekeeper refuses it on
+# someone else's Mac. ALLOW_UNNOTARIZED=1 builds one anyway, for local use.
+#
+# Run it with the Mac unlocked. notarytool keeps the profile in the data
+# protection keychain, which is unreadable while the screen is locked
+# ("No Keychain password item found for profile"), although codesign still
+# works. On 2026-12-05 that produced three unnotarized builds that exited 0.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -92,8 +99,14 @@ if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1
     rm -f "$ZIP"
     ditto -c -k --keepParent "$APP" "$ZIP"
     echo "notarized and stapled: $ZIP"
+elif [[ "${ALLOW_UNNOTARIZED:-0}" == "1" ]]; then
+    echo "NOTE: notarytool profile '$NOTARY_PROFILE' not usable; ALLOW_UNNOTARIZED=1, skipping notarization." >&2
 else
-    echo "NOTE: no notarytool profile '$NOTARY_PROFILE' — skipping notarization." >&2
+    echo "error: notarytool profile '$NOTARY_PROFILE' is not usable, so this build cannot be notarized:" >&2
+    xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" 2>&1 | head -3 >&2 || true
+    echo "       Unlock the Mac (the credential is unreadable while the screen is locked), check" >&2
+    echo "       the Apple Developer agreements, or rerun with ALLOW_UNNOTARIZED=1 for a local build." >&2
+    exit 1
 fi
 
 # Build the drag-to-Applications installer from the (now stapled) app.

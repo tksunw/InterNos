@@ -23,6 +23,14 @@ Nothing else is persisted. In particular, the "last dictation" the menu offers t
 
 The optional smart-cleanup feature (off by default) uses Apple's Foundation Models framework — the on-device Apple Intelligence language model. When enabled, your transcribed text is processed by that model **on this Mac**: no network request, no cloud model, no fallback service, and Internos never logs the text sent to or returned from it. Snippet contents and personal-dictionary outputs are excluded from what the model sees. Internos does not read surrounding text, selected text, window titles, or clipboard contents to give the model context. Turning the feature off (or lacking an Apple-Intelligence-eligible Mac) changes nothing about dictation itself.
 
+## Smart cleanup (S1-mini by Superwhisper)
+
+Since 3.0 you can choose a different model for smart cleanup: S1-mini by Superwhisper, an open-weights text normalizer. It is off unless you select it in Settings → Processing, and it is held to the same rules as the Apple model: your transcribed text is processed **on this Mac**, inside the Internos process, by an embedded copy of the open-source [llama.cpp](https://github.com/ggml-org/llama.cpp) library. There is no server, no local network socket, no cloud model and no fallback service, and Internos never logs the text sent to or returned from the model (the library's own logging is switched off). Snippet contents and personal-dictionary outputs are excluded from what the model sees, and no surrounding text, selection, window title or clipboard content is given to it. Superwhisper is not involved in running the model and receives nothing.
+
+If you select S1-mini but have not downloaded it, or remove it, dictation is not sent to the Apple model instead: cleanup falls back to removing filler words only.
+
+The model file itself has to be downloaded once; see the next-to-last section.
+
 ## Insertion and the clipboard
 
 Internos inserts text directly into the focused field through the macOS Accessibility API whenever the target app supports it. On that path the transcript **never touches the clipboard** — nothing for Universal Clipboard or clipboard managers to see.
@@ -39,10 +47,11 @@ If a password field has focus (macOS Secure Input), Internos refuses to paste an
 
 ## The only network activity
 
-Two cases, neither in the dictation path, neither carrying any of your data (smart cleanup, replacements, snippets, and commands all run locally and add no network activity):
+Three cases, none in the dictation path, none carrying any of your data (smart cleanup, replacements, snippets, and commands all run locally and add no network activity):
 
 1. **Speech model download.** On first run, macOS itself downloads Apple's on-device speech model from Apple's servers. This is a system asset, shared across apps, fetched by macOS — not by Internos.
 2. **Update check.** If you click "Check for Updates…" (or opt in to automatic checks — Sparkle's one-time prompt or the off-by-default "Check for updates automatically" setting), Internos fetches the update feed and, when you accept an update, the installer from GitHub over HTTPS. The requests contain no personal data, no identifiers, and nothing about your usage. Updates are handled by the open-source [Sparkle](https://sparkle-project.org) framework with its analytics-free defaults: no system-profile reporting, nothing sent beyond the fetch itself. With automatic checks off and the menu item unclicked, Internos makes no network requests at all.
+3. **S1-mini model download.** Only if you click **Download** next to the S1-mini model in Settings → Processing. Internos then makes one HTTPS request for the model file (484 MB) to Hugging Face, `huggingface.co`, which redirects to its download servers. The request names a fixed file at a fixed revision and carries no personal data, no identifiers, no cookies, and nothing about your usage; like any download, it shows the server your IP address. The file is checked against a SHA-256 built into the app before it is used, and one that does not match is deleted. It is stored in `~/Library/Application Support/<bundle id>/Models/` and deleted when you click **Remove**. Nothing is ever uploaded, and the model is not updated or re-fetched in the background.
 
 ## Permissions
 

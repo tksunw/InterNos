@@ -6,6 +6,38 @@ All notable changes to Internos are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- A second smart-cleanup model: **S1-mini by Superwhisper** (Settings →
+  Processing → Cleanup model). It is a small text normalizer built for
+  dictation: besides removing filler and applying self-corrections, it writes
+  spoken numbers, dates, times, money, email addresses and web addresses in
+  their written form ("three fifteen p m" becomes "3:15pm", "twenty three
+  thousand four hundred and fifty dollars" becomes "$23,450"). It does not
+  answer questions or refuse text the way a chat model can. Light keeps
+  contractions; Polished writes them out. English only.
+- The model runs on this Mac through an embedded copy of llama.cpp. Nothing is
+  sent anywhere when you dictate. The model file is a one-time 484 MB download
+  from Hugging Face that starts only when you click Download in Settings; it is
+  checked against a fixed SHA-256 before it is used and can be removed from the
+  same place. See PRIVACY.md.
+- Dictations up to 1,000 characters are cleaned with S1-mini (the Apple model's
+  limit stays 500).
+
+### Changed
+- Apple Intelligence remains the default cleanup model and smart cleanup
+  remains Off by default. Nothing changes unless you pick the new model.
+- The Set Cleanup Level shortcut accepts Polished without Apple Intelligence
+  when S1-mini is the cleanup model.
+- The app is about 14 MB larger on disk: it now carries the llama.cpp framework.
+
+### Known limitations
+- S1-mini sometimes writes a number or an address wrongly, and Internos cannot
+  always tell. Seen in testing: a spoken email address written with a space
+  where a dot belonged ("jane doe@example.com"). Garbled numbers that Internos
+  can detect fall back to your words with filler removed. Check formatted
+  numbers and addresses before sending them; Copy Last Raw Dictation always has
+  what was recognized.
+
 ## [2.4.1] - 2026-10-31
 
 ### Fixed

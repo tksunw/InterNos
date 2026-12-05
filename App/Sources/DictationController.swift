@@ -117,7 +117,8 @@ final class DictationController {
         statusItem: any StatusPresenting = StatusItemController(),
         indicator: any IndicatorPresenting = RecordingIndicator(),
         pipeline: any TranscriptProcessing = TranscriptPipeline(
-            cleaner: SmartCleanupCoordinator(cleaner: FoundationModelCleaner())),
+            cleaner: SmartCleanupCoordinator(cleaner: FoundationModelCleaner()),
+            s1Cleaner: SmartCleanupCoordinator(cleaner: S1MiniCleaner(), profile: .s1mini)),
         customizations: CustomizationStore? = nil,
         processingSettings: (@MainActor () -> ProcessingSettings)? = nil,
         playSound: (@MainActor (String) -> Void)? = nil,
@@ -147,9 +148,11 @@ final class DictationController {
             // triggers are normalized only when the text will be. `endUtterance`
             // re-gates both on the utterance's own locale.
             let settings = AppSettings.shared
-            return store.processingSnapshot(
+            var snapshot = store.processingSnapshot(
                 cleanupMode: settings.cleanupMode,
                 spelling: settings.spellingConvention.effective(forLocaleIdentifier: settings.recognitionLocale))
+            snapshot.cleanupEngine = settings.cleanupEngine
+            return snapshot
         }
         self.playSound = playSound ?? { name in
             guard AppSettings.shared.playSounds else { return }
@@ -190,6 +193,11 @@ final class DictationController {
         // Starts Sparkle's scheduler (and runs the one-time legacy-preference
         // migration). No network call happens without user consent.
         _ = UpdateController.shared
+
+        // A chosen S1-mini model loads now rather than under the first dictation:
+        // its first load after an app update compiles Metal shaders (about 5 s,
+        // measured 2026-12-05), longer than the cleanup deadline.
+        pipeline.prepare(settings: processingSettings())
 
         let selected = TranscriptionEngine.selectedLocale
         let modelInstalled = await engine.modelStatus(locale: selected) == .installed
@@ -502,6 +510,11 @@ final class DictationController {
             return
         }
         Log.info("recording started")
+        // Let the cleanup engine load while the user is still speaking, so a
+        // model that was unloaded for idleness is back before the deadline starts.
+        var upcoming = processingSettings()
+        upcoming.cleanupMode = upcoming.cleanupMode.effective(forLocaleIdentifier: locale.identifier)
+        pipeline.prepare(settings: upcoming)
         do {
             let stream = try recorder.start(analyzerFormat: format, deviceUID: AppSettings.shared.inputDeviceUID)
             utteranceGeneration += 1

@@ -15,6 +15,9 @@ let cleanupModeKey = "cleanupMode"
 /// What an unset key means, here and in the picker. Off — intentional for 2.0
 /// (decided 2026-07-15), see `AppSettings.cleanupMode`.
 let cleanupModeDefault = CleanupMode.off
+let cleanupEngineKey = "cleanupEngine"
+/// Apple Intelligence, as before 3.0: S1-mini needs a download the user starts.
+let cleanupEngineDefault = CleanupEngine.apple
 let spellingConventionKey = "spellingConvention"
 /// As recognized: verbatim unless asked, same posture as cleanup.
 let spellingConventionDefault = SpellingConvention.asRecognized
@@ -90,6 +93,12 @@ final class AppSettings {
     var cleanupMode: CleanupMode {
         get { CleanupMode(rawValue: defaults.string(forKey: cleanupModeKey) ?? "") ?? cleanupModeDefault }
         set { defaults.set(newValue.rawValue, forKey: cleanupModeKey) }
+    }
+
+    /// Which model runs smart cleanup (3.0). Has no effect while the mode is Off.
+    var cleanupEngine: CleanupEngine {
+        get { CleanupEngine(rawValue: defaults.string(forKey: cleanupEngineKey) ?? "") ?? cleanupEngineDefault }
+        set { defaults.set(newValue.rawValue, forKey: cleanupEngineKey) }
     }
 
     /// Written spelling, independent of the recognition language

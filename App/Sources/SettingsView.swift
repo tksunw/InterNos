@@ -166,6 +166,8 @@ private struct ProcessingSettingsView: View {
     // Bound to the stored value, not a copy: the Shortcuts action changes it
     // behind this (cached) window, with no appear or activation event to hook.
     @AppStorage(cleanupModeKey) private var cleanupMode = cleanupModeDefault
+    @AppStorage(cleanupEngineKey) private var cleanupEngine = cleanupEngineDefault
+    @ObservedObject private var s1Model = S1MiniModelStore.shared
     @State private var unavailableReason = CleanupAvailability.explanation
 
     private var modelAvailable: Bool { unavailableReason == nil }
@@ -180,15 +182,34 @@ private struct ProcessingSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Smart cleanup mode")
+                Picker("Cleanup model", selection: $cleanupEngine) {
+                    ForEach(CleanupEngine.allCases) { engine in
+                        Text(engine.label).tag(engine)
+                    }
+                }
+                .accessibilityLabel("Smart cleanup model")
+                if cleanupEngine == .s1mini {
+                    LabeledContent("Model file") { s1ModelControls }
+                }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Tidies dictated text on this Mac — removes filler, false starts, and self-corrections (Light), or smooths fragments into prose (Polished). Nothing leaves the Mac; snippets and personal-dictionary output are never altered.")
+                    switch cleanupEngine {
+                    case .apple:
+                        Text("Tidies dictated text on this Mac — removes filler, false starts, and self-corrections (Light), or smooths fragments into prose (Polished). Nothing leaves the Mac; snippets and personal-dictionary output are never altered.")
+                    case .s1mini:
+                        Text("S1-mini by Superwhisper tidies dictated text on this Mac: it removes filler and false starts, applies self-corrections, and writes spoken numbers, dates, times, money, email addresses and web addresses in their written form. Light keeps contractions; Polished writes them out (\u{201C}I cannot\u{201D}). English only.")
+                        Text("The model is a one-time 484 MB download from Hugging Face, started only by the button above and checked against a fixed checksum before use. After that it runs entirely on this Mac. Check formatted numbers and addresses before you send them: the model sometimes gets one wrong.")
+                        if cleanupMode != .off, s1Model.state != .installed {
+                            Text("Until the model is downloaded, cleanup removes filler words (\u{201C}um\u{201D}, \u{201C}uh\u{201D}) only.")
+                                .foregroundStyle(.orange)
+                        }
+                    }
                     Text("Dictation that includes a spoken command or a snippet is tidied by removing filler words only, so the exact text you asked for is never rewritten.")
                     if !AppSettings.shared.recognitionLocale.lowercased().hasPrefix("en") {
                         Text("Smart cleanup currently applies to English dictation only — with the recognition language set to \(Locale.current.localizedString(forIdentifier: AppSettings.shared.recognitionLocale) ?? AppSettings.shared.recognitionLocale), dictation is inserted as recognized.")
                             .foregroundStyle(.orange)
                     }
-                    if let unavailableReason {
+                    if cleanupEngine == .apple, let unavailableReason {
                         // Light degrades to deterministic filler removal, which needs no
                         // model at all — say what still works rather than only what doesn't.
                         Text("\(unavailableReason) Light still removes filler words (\u{201C}um\u{201D}, \u{201C}uh\u{201D}); Polished needs the model.")
@@ -207,15 +228,62 @@ private struct ProcessingSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAvailability()
         }
+        .onChange(of: cleanupEngine) {
+            refreshAvailability()
+            // The model holds about 570 MB while loaded: take it when its engine
+            // is chosen, give it back when it is not.
+            switch cleanupEngine {
+            case .apple: S1MiniRuntime.shared.unload()
+            case .s1mini:
+                if cleanupMode != .off, let url = S1MiniModelFile.installedURL() {
+                    S1MiniRuntime.shared.prewarm(modelURL: url)
+                }
+            }
+        }
     }
 
     private func refreshAvailability() {
         unavailableReason = CleanupAvailability.explanation
+        s1Model.refresh()
         // Only Polished actually needs the model: without it, Light is the
         // deterministic filler stripper, which every Mac can run. Snapping the
         // whole feature to Off made filler removal hostage to Apple Intelligence.
-        if unavailableReason != nil, cleanupMode == .polished {
+        // S1-mini does not depend on Apple Intelligence at all.
+        if cleanupEngine == .apple, unavailableReason != nil, cleanupMode == .polished {
             cleanupMode = .light
+        }
+    }
+
+    @ViewBuilder private var s1ModelControls: some View {
+        switch s1Model.state {
+        case .notInstalled:
+            HStack {
+                Text("Not downloaded").foregroundStyle(.secondary)
+                Button("Download (484 MB)") { s1Model.download() }
+            }
+        case .downloading(let fraction):
+            HStack {
+                ProgressView(value: fraction).frame(width: 120)
+                Text("\(Int(fraction * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                Button("Cancel") { s1Model.cancel() }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Downloading model, \(Int(fraction * 100)) percent")
+        case .verifying:
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Verifying\u{2026}").foregroundStyle(.secondary)
+            }
+        case .installed:
+            HStack {
+                Text("Installed").foregroundStyle(.secondary)
+                Button("Remove") { s1Model.remove() }
+            }
+        case .failed(let message):
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(message).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.trailing)
+                Button("Try Again") { s1Model.download() }
+            }
         }
     }
 

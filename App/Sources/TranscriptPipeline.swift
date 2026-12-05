@@ -39,6 +39,13 @@ enum TranscriptSegment: Equatable, Sendable {
 /// failure (unavailable, timeout, refusal, invalid output) is a soft failure.
 protocol SmartCleaning: Sendable {
     func clean(_ text: String, mode: CleanupMode) async -> String?
+    /// A recording has started and this cleaner will probably be asked next:
+    /// the moment to load anything slow. Must return at once.
+    func prepare(mode: CleanupMode)
+}
+
+extension SmartCleaning {
+    func prepare(mode: CleanupMode) {}
 }
 
 /// Everything the pipeline needs, snapshotted at the start of processing so a
@@ -46,6 +53,7 @@ protocol SmartCleaning: Sendable {
 /// settings layout).
 struct ProcessingSettings: Sendable {
     var cleanupMode: CleanupMode = .off
+    var cleanupEngine: CleanupEngine = .apple
     var spelling: SpellingConvention = .asRecognized
     var replacements: ReplacementMatcher = .empty
     var snippets: SnippetTable = .empty
@@ -53,17 +61,43 @@ struct ProcessingSettings: Sendable {
 
 protocol TranscriptProcessing: Sendable {
     func process(_ raw: String, settings: ProcessingSettings) async -> TranscriptResult
+    /// Called when a recording starts, with the settings it will most likely be
+    /// processed under. Must return at once.
+    func prepare(settings: ProcessingSettings)
+}
+
+extension TranscriptProcessing {
+    func prepare(settings: ProcessingSettings) {}
 }
 
 struct TranscriptPipeline: TranscriptProcessing {
-    /// Absent (or mode .off) means deterministic-only processing.
+    /// The Apple Intelligence cleaner. Absent (or mode .off) means
+    /// deterministic-only processing.
     var cleaner: (any SmartCleaning)?
+    /// The S1-mini cleaner, used when the settings name that engine. Absent, or
+    /// present without its model file, the utterance gets the deterministic
+    /// fallback: one engine never silently stands in for the other.
+    var s1Cleaner: (any SmartCleaning)?
 
-    init(cleaner: (any SmartCleaning)? = nil) {
+    init(cleaner: (any SmartCleaning)? = nil, s1Cleaner: (any SmartCleaning)? = nil) {
         self.cleaner = cleaner
+        self.s1Cleaner = s1Cleaner
+    }
+
+    private func cleaner(for engine: CleanupEngine) -> (any SmartCleaning)? {
+        switch engine {
+        case .apple: cleaner
+        case .s1mini: s1Cleaner
+        }
+    }
+
+    func prepare(settings: ProcessingSettings) {
+        guard settings.cleanupMode != .off else { return }
+        cleaner(for: settings.cleanupEngine)?.prepare(mode: settings.cleanupMode)
     }
 
     func process(_ raw: String, settings: ProcessingSettings) async -> TranscriptResult {
+        let cleaner = self.cleaner(for: settings.cleanupEngine)
         var segments = TranscriptCommandParser.parse(raw, snippets: settings.snippets)
         var cleanupApplied = false
 

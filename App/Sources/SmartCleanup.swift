@@ -1,7 +1,9 @@
-// Optional on-device smart cleanup (feature 4). Foundation Models only — the
-// default SystemLanguageModel, one fresh session per utterance, no cloud, no
-// fallback service. Every failure (unavailable, refusal, timeout, invalid
-// output) is soft: the pipeline continues with deterministic processing.
+// Optional on-device smart cleanup (feature 4). Two engines, both local: Apple's
+// Foundation Models (the default SystemLanguageModel, one fresh session per
+// utterance) and S1-mini by Superwhisper on the embedded llama.cpp
+// (S1MiniCleanup.swift). No cloud, no fallback service. Every failure
+// (unavailable, refusal, timeout, invalid output) is soft: the pipeline
+// continues with deterministic processing.
 //
 // Only ordinary text segments ever reach a prompt (TranscriptPipeline routes
 // them); snippet contents, literals, and replacement outputs never do.
@@ -151,6 +153,33 @@ struct FoundationModelCleaner: SmartCleaning {
     }
 }
 
+/// Which rules judge an engine's answer. The engines fail differently: the Apple
+/// model is a chat model that drifts into replying, S1-mini is a normalizer that
+/// rewrites spoken numbers into digits by design.
+enum CleanupValidation: Sendable {
+    case foundationModel
+    case s1mini
+}
+
+/// Per-engine bounds for SmartCleanupCoordinator.
+struct CleanupProfile: Sendable {
+    /// For log lines only.
+    var name: String
+    var maxInputLength: Int
+    var validation: CleanupValidation
+
+    static let foundationModel = CleanupProfile(
+        name: "apple", maxInputLength: SmartCleanupCoordinator.maxInputLength, validation: .foundationModel)
+
+    /// ponytail: measured, not derived. S1-mini Q4_K_M on an M4 through llama.cpp
+    /// 1.1.0 (2026-12-04): 469 chars 0.96 s, 1,140 chars 2.35 s, 2,291 chars 4.6 s,
+    /// against limit(for:) of 2.94 / 4.28 / 6.58 s, so about 2 ms per character
+    /// and the 2 s constant is the whole margin. 1,000 keeps the worst wait near
+    /// 2 s and leaves room for a slower Mac; an M2 is unmeasured. Re-measure with
+    /// LiveS1MiniCleanupTests before raising it.
+    static let s1mini = CleanupProfile(name: "s1-mini", maxInputLength: 1000, validation: .s1mini)
+}
+
 /// Wraps a cleaner with the product's safety bounds: input size cap, hard
 /// deadline, and output validation. This is what the pipeline talks to.
 struct SmartCleanupCoordinator: SmartCleaning {
@@ -171,14 +200,18 @@ struct SmartCleanupCoordinator: SmartCleaning {
 
     var cleaner: any SmartCleaning
     var deadline: Duration = .seconds(2)
+    /// The engine's own bounds: the input cap and what counts as a valid answer.
+    var profile: CleanupProfile = .foundationModel
 
     /// Generation time scales with length; a fixed deadline would keep biasing
     /// the race toward whatever output was shortest.
     func limit(for text: String) -> Duration { deadline + .milliseconds(text.count * 2) }
 
+    func prepare(mode: CleanupMode) { cleaner.prepare(mode: mode) }
+
     func clean(_ text: String, mode: CleanupMode) async -> String? {
         guard mode != .off, !text.isEmpty else { return nil }
-        guard text.count <= Self.maxInputLength else {
+        guard text.count <= profile.maxInputLength else {
             Log.info("cleanup skipped, input too long (\(text.count) chars)")
             return nil
         }
@@ -187,17 +220,17 @@ struct SmartCleanupCoordinator: SmartCleaning {
             await cleaner.clean(text, mode: mode)
         }
         let elapsed = ContinuousClock.now - start
-        guard let raw, let validated = Self.validate(raw, input: text) else {
-            Log.info("cleanup fallback (mode \(mode.rawValue), \(elapsed), \(text.count) chars in)")
+        guard let raw, let validated = Self.validate(raw, input: text, as: profile.validation) else {
+            Log.info("cleanup fallback (\(profile.name), mode \(mode.rawValue), \(elapsed), \(text.count) chars in)")
             return nil
         }
-        Log.info("cleanup applied (mode \(mode.rawValue), \(elapsed), \(text.count) → \(validated.count) chars)")
+        Log.info("cleanup applied (\(profile.name), mode \(mode.rawValue), \(elapsed), \(text.count) → \(validated.count) chars)")
         return validated
     }
 
     /// Obvious-failure checks, not semantic fidelity (the raw value stays in
     /// volatile recovery for that). Returns the normalized output or nil to reject.
-    static func validate(_ output: String, input: String) -> String? {
+    static func validate(_ output: String, input: String, as validation: CleanupValidation = .foundationModel) -> String? {
         // The model sometimes echoes the prompt's data markers around its answer
         // (field report on macOS 26.6.1). Strip them wherever they land.
         let value = output
@@ -213,7 +246,12 @@ struct SmartCleanupCoordinator: SmartCleaning {
         // on long dictations, where every other check gets weaker as input grows.
         // The 40-character allowance keeps short, filler-dense utterances legal
         // ("um, uh, so, yeah, hello" → "Hello.").
-        guard value.count * 2 + 40 >= input.count else { return nil }
+        // S1-mini writes spoken numbers as digits, which shrinks honest output far
+        // below half ("twenty three thousand four hundred and fifty dollars" →
+        // "$23,450"), so it gets the word-based form of this check further down.
+        if validation == .foundationModel {
+            guard value.count * 2 + 40 >= input.count else { return nil }
+        }
         let hasForbiddenControls = value.unicodeScalars.contains { scalar in
             CharacterSet.controlCharacters.contains(scalar) && scalar.value != 9 && scalar.value != 10
         }
@@ -228,12 +266,21 @@ struct SmartCleanupCoordinator: SmartCleaning {
         // The model sometimes refuses in prose instead of throwing ("as a chatbot
         // created by Apple, I cannot…" — beta field report on mild profanity).
         // Phrases only count when the speaker didn't say them.
-        for marker in Self.refusalMarkers where outputFolded.contains(marker) && !inputFolded.contains(marker) {
-            return nil
+        // Not for S1-mini: it is a normalizer with no chat behaviour to refuse
+        // with, and its formal register writes "I can't" as "I cannot".
+        if validation == .foundationModel {
+            for marker in Self.refusalMarkers where outputFolded.contains(marker) && !inputFolded.contains(marker) {
+                return nil
+            }
         }
         // Cleanup preserves the speaker's words by definition; a refusal (or any
         // wholesale rewrite) shares almost none of them.
-        guard wordOverlap(output: value, input: input) >= 0.5 else { return nil }
+        switch validation {
+        case .foundationModel:
+            guard wordOverlap(output: value, input: input) >= 0.5 else { return nil }
+        case .s1mini:
+            guard NormalizerValidation.accepts(output: value, input: input) else { return nil }
+        }
         // The model must edit a question, never answer it (beta field report:
         // "are ya here for school?" came back "Yes, I am here for school.").
         // A question stays a question, and an answer-shaped opening the speaker
@@ -276,5 +323,133 @@ struct SmartCleanupCoordinator: SmartCleaning {
         guard !outputWords.isEmpty else { return 0 }
         let hits = outputWords.filter { inputWords.contains($0) }.count
         return Double(hits) / Double(outputWords.count)
+    }
+}
+
+/// The word-level checks for S1-mini, replacing `wordOverlap` and the length
+/// floor. Same intent (a revision keeps the speaker's words; a reply does not),
+/// but blind to the rewrites the normalizer exists to make: spoken numbers,
+/// dates, times, money, addresses and URLs become digits and symbols, and the
+/// registers expand or keep contractions.
+enum NormalizerValidation {
+    /// Words a speaker says for a number: what a digit in the output has to come from.
+    static let numberWords: Set<String> = [
+        "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        "hundred", "thousand", "million", "billion",
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+        "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth",
+        "eighteenth", "nineteenth", "twentieth", "thirtieth",
+    ]
+
+    /// The spoken name of each symbol the normalizer writes inside an address.
+    static let symbolWords: [Character: Set<String>] = [
+        "@": ["at"], "/": ["slash"], "_": ["underscore"], ".": ["dot", "point"],
+    ]
+
+    /// Everything that legitimately disappears into a formatted token, so the
+    /// length floor does not count it as dropped speech.
+    static let spokenFormWords: Set<String> = numberWords.union([
+        "dot", "at", "slash", "dash", "hyphen", "underscore", "point", "colon",
+        "percent", "dollar", "dollars", "cent", "cents", "pound", "pounds", "euro", "euros",
+        "half", "quarter", "past", "am", "pm", "a", "p", "m",
+    ])
+
+    /// What an input contraction may be written out as under the formal register,
+    /// and what the semi-formal one smooths.
+    private static let expansions: [String: [String]] = [
+        "can't": ["cannot", "can", "not"], "won't": ["will", "not"], "shan't": ["shall", "not"],
+        "gonna": ["going", "to"], "wanna": ["want", "to"], "gotta": ["got", "have", "to"],
+        "kinda": ["kind", "of"], "sorta": ["sort", "of"], "lemme": ["let", "me"],
+        "gimme": ["give", "me"], "dunno": ["do", "not", "know"], "y'all": ["you", "all"],
+        "im": ["i", "am", "i'm"], "ive": ["i", "have", "i've"], "dont": ["do", "not", "don't"],
+        "cant": ["cannot", "can", "not", "can't"], "thats": ["that", "is", "that's"],
+        "theres": ["there", "is", "there's"], "its": ["it", "is", "it's"],
+    ]
+    private static let suffixExpansions: [(suffix: String, words: [String])] = [
+        ("n't", ["not"]), ("'m", ["am"]), ("'re", ["are"]), ("'ve", ["have"]),
+        ("'ll", ["will"]), ("'d", ["would", "had"]), ("'s", ["is", "has"]),
+    ]
+
+    /// Case-folded words with typographic apostrophes straightened: the model
+    /// writes ' where the recognizer may have written ’.
+    private static func words(_ text: String) -> [String] {
+        TranscriptTokenizer.tokenize(text)
+            .map { $0.core.replacingOccurrences(of: "\u{2019}", with: "'") }
+            .filter { !$0.isEmpty }
+    }
+
+    /// A token the normalizer formatted rather than a word the speaker said:
+    /// anything with a digit, an address, a path, a currency or percent sign.
+    static func isFormatted(_ word: String) -> Bool {
+        if word.contains(where: \.isNumber) { return true }
+        if word.contains("@") || word.contains("/") || word.contains("_") { return true }
+        if let first = word.first, "$£€".contains(first) { return true }
+        // An interior dot is a domain or a version, not a sentence end (the
+        // tokenizer already stripped trailing punctuation).
+        return word.dropFirst().dropLast().contains(".")
+    }
+
+    /// The maximal runs of digits in a word: "$1,250.50" → ["1", "250", "50"].
+    private static func digitRuns(_ word: String) -> [String] {
+        word.split(whereSeparator: { !$0.isNumber }).map(String.init)
+    }
+
+    static func accepts(output: String, input: String) -> Bool {
+        let inputWords = words(input)
+        var known = Set<String>()
+        for word in inputWords {
+            known.insert(word)
+            // "twenty-one" and "follow-up" are compared part by part.
+            for part in word.split(separator: "-") { known.insert(String(part)) }
+            if let expanded = expansions[word] { known.formUnion(expanded) }
+            for rule in suffixExpansions where word.hasSuffix(rule.suffix) {
+                known.insert(String(word.dropLast(rule.suffix.count)))
+                known.formUnion(rule.words)
+                // "it's" may come back as "its" under the casual registers' rule,
+                // and "its"/"im" as the contraction; the letters are the same word.
+                known.insert(word.replacingOccurrences(of: "'", with: ""))
+            }
+        }
+        let spokeNumber = inputWords.contains { numberWords.contains($0) }
+        let inputDigitRuns = Set(inputWords.flatMap(digitRuns))
+        let saidNumber = spokeNumber || !inputDigitRuns.isEmpty
+
+        var plain = 0, hits = 0
+        for word in words(output) {
+            if isFormatted(word) {
+                // Digits or an address out of nowhere: unless the token was in
+                // the input as it stands, the speaker has to have said something
+                // it could have been written from.
+                if !known.contains(word) {
+                    if word.contains(where: \.isNumber), !saidNumber { return false }
+                    // With no number spoken as a word, every digit in the answer
+                    // was already a digit in the input: "point 1" must not come
+                    // back as "Point 0.1" (formal register, live test 2026-12-05).
+                    if !spokeNumber, !inputDigitRuns.isSuperset(of: digitRuns(word)) { return false }
+                    for (symbol, names) in symbolWords where word.dropFirst().dropLast().contains(symbol) {
+                        guard !names.isDisjoint(with: known) else { return false }
+                    }
+                }
+                continue
+            }
+            for part in word.split(separator: "-") {
+                plain += 1
+                if known.contains(String(part)) || known.contains(word) { hits += 1 }
+            }
+        }
+        // Nothing but formatted tokens ("$23,450") has no words to compare.
+        if plain > 0, Double(hits) / Double(plain) < 0.5 { return false }
+
+        // The length floor, in words: an answer that dropped half of what was
+        // said is a reply. Spoken-form words and hesitations are expected to go.
+        let substantive = inputWords.filter { !spokenFormWords.contains($0) && !FillerStripper.isFiller($0) }
+        guard plain * 2 + 8 >= substantive.count else { return false }
+
+        // A garbled number ("192.168...1." for a spoken IP address, spike
+        // 2026-12-04) shows up as a run of dots the speaker's text never had.
+        if output.contains("..") && !input.contains("..") { return false }
+        return true
     }
 }

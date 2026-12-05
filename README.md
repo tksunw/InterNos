@@ -67,6 +67,11 @@ Settings → Processing offers an optional cleanup pass powered by Apple's on-de
 - **Light** — removes "um"/"uh", accidental repetition, and false starts, and applies self-corrections ("Tuesday, actually Wednesday" → "Wednesday").
 - **Polished** — Light, plus smoothing fragments into readable prose.
 
+**Cleanup model** picks which on-device model does the work:
+
+- **Apple Intelligence** (default) — Apple's Foundation Models, as above.
+- **S1-mini by Superwhisper** — an open-weights text normalizer made for dictation, run on your Mac by an embedded [llama.cpp](https://github.com/ggml-org/llama.cpp). Besides filler and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses in written form ("three fifteen p m" → "3:15pm"). Light keeps contractions, Polished writes them out. It needs a one-time 484 MB model download from Hugging Face, started from the same Settings pane and verified against a pinned SHA-256; nothing about your dictation is ever sent anywhere. It sometimes gets a number or an address wrong, so check those before sending. English only, 1,000-character cap.
+
 Cleanup is bounded (a deadline that scales with the length of the utterance, 500-character cap) and always fails back to the deterministic text — a model hiccup can never eat your dictation. Longer utterances skip the model and get filler removal only. Snippet contents and replacement outputs never enter the model prompt. Polished needs an Apple-Intelligence-eligible Mac; Light falls back to deterministic filler removal, which runs on any supported Mac.
 
 ## Command mode (v2)
@@ -106,6 +111,7 @@ If a password field has focus (macOS Secure Input), Internos refuses to inject a
 - No accounts, no telemetry, no transcript storage; settings are the only persisted state
 - Insertion prefers the Accessibility API, which bypasses the clipboard entirely. When an app doesn't support it, the fallback briefly places the transcript on the general pasteboard, where macOS services like Universal Clipboard and installed clipboard managers may observe or sync it — that's outside Internos's control. Internos marks the entry with the standard transient/concealed pasteboard types, which well-behaved clipboard managers honor (not guaranteed for all)
 - The speech model is downloaded once by macOS itself (Apple's asset CDN) and shared system-wide
+- The optional S1-mini cleanup model is downloaded only when you click Download in Settings, from Hugging Face, and runs in-process afterwards
 
 Full policy: [PRIVACY.md](PRIVACY.md).
 
@@ -138,6 +144,18 @@ xcrun notarytool store-credentials internos \
 
 Without those, the script still produces a development-signed zip (fine for your own Macs; Gatekeeper will warn anyone else).
 
+### The S1-mini engine
+
+`swift build` fetches the pinned llama.cpp xcframework (`Package.swift`, by release URL and checksum); `make-app.sh` embeds its macOS slice, thinned to arm64, and re-signs it. The model file is pinned in `S1MiniModelFile` (Hugging Face repository commit and SHA-256). Two opt-in tests touch the real thing and are skipped otherwise:
+
+```sh
+cd App
+INTERNOS_LIVE_S1=1 swift test --filter LiveS1MiniCleanupTests/testCleanup            # needs the model: Settings download, or INTERNOS_S1_MODEL=/path/to.gguf
+INTERNOS_LIVE_S1_DOWNLOAD=1 swift test --filter LiveS1MiniCleanupTests/testDownload  # downloads 484 MB into a temp folder
+```
+
+Rerun the first after bumping the llama.cpp pin: its C API changes between releases.
+
 ## Repository layout
 
 - `App/` — the application (SwiftPM + bundle assembly script)
@@ -149,6 +167,10 @@ Without those, the script still produces a development-signed zip (fine for your
 [MIT](LICENSE). Provided as-is, no warranty, no support commitment — issues and PRs are welcome but responses aren't guaranteed.
 
 ## Third-party notices
+
+**S1-mini by Superwhisper.** The optional second cleanup model is S1-mini by Superwhisper, a derivative of Qwen3-0.6B (Copyright 2024 Alibaba Cloud), released under the Apache License 2.0 with an additional naming term. Internos does not redistribute the weights: the app downloads the unmodified `s1-mini-q4_k_m.gguf` from [superwhisper/s1-mini-GGUF](https://huggingface.co/superwhisper/s1-mini-GGUF) at a pinned revision when you ask it to. Its [LICENSE](https://huggingface.co/superwhisper/s1-mini-GGUF/blob/main/LICENSE) and NOTICE apply to that file.
+
+**llama.cpp.** The app bundle embeds `llama.framework`, an unmodified build of [llama.cpp](https://github.com/ggml-org/llama.cpp) (release b12977), MIT License, Copyright (c) 2023-2026 The ggml authors. The full notice is in the app's About panel.
 
 The spelling tables (`App/Sources/SpellingTable.generated.swift`) are derived from VarCon (Variant Conversion Info), part of [SCOWL](http://wordlist.aspell.net), by Kevin Atkinson and Benjamin Titze. The source data and its README are vendored under `App/Data/varcon/`; the table is regenerated with `App/scripts/generate-spelling-table.py`. Its license, reproduced from that README as required (also shown in the app's About panel):
 

@@ -117,6 +117,19 @@ Rules that keep cleanup safe:
 
 Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unavailable, and Light becomes plain filler removal, which works on any Mac that runs Internos.
 
+### Choosing the cleanup model
+
+**Cleanup model**, under the level, picks which on-device model does the tidying:
+
+- **Apple Intelligence** (default): everything described above.
+- **S1-mini by Superwhisper**: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: "three fifteen p m" becomes "3:15pm", "jane at example dot com" becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,000 characters.
+
+With S1-mini, **Light** writes standard English and keeps contractions ("I can't"); **Polished** writes them out ("I cannot").
+
+S1-mini needs its model file, a one-time 484 MB download. Select it, click **Download**, and wait for "Installed". The download comes from Hugging Face and is the only thing this feature ever fetches; after that the model runs on your Mac and your dictation goes nowhere. **Remove** deletes the file. Until it is installed, cleanup removes filler words only.
+
+Check numbers and addresses S1-mini has formatted before you send them. It is right most of the time and occasionally wrong in ways Internos cannot detect, for example an email address with a space where a dot should be. **Copy Last Raw Dictation** always has what was actually recognized.
+
 ## Command mode
 
 Command mode rewrites text you've selected, using a spoken instruction. It works in any app that exposes its text to macOS accessibility.
@@ -191,7 +204,7 @@ Two deliberate limits. Words that are a different word in the target spelling ar
 
 ### Processing
 
-Smart cleanup level (Off, Light, Polished), Apple Intelligence availability, and a quick reference of the spoken commands.
+Smart cleanup level (Off, Light, Polished), the cleanup model (Apple Intelligence or S1-mini by Superwhisper) with its download and remove buttons, Apple Intelligence availability, and a quick reference of the spoken commands.
 
 ### Customizations
 
@@ -219,4 +232,4 @@ log show --predicate 'subsystem == "net.timkennedy.internos"' --last 1h
 
 ## Privacy in one paragraph
 
-Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network calls Internos can make are update checks: automatic checks if you turned that setting on, or a manual Check for Updates from the menu. Full policy: [PRIVACY.md](../PRIVACY.md).
+Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network calls Internos can make are update checks (automatic checks if you turned that setting on, or a manual Check for Updates from the menu) and the one-time S1-mini model download, if you click its Download button. Full policy: [PRIVACY.md](../PRIVACY.md).

@@ -61,7 +61,10 @@ struct SetCleanupLevelIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         // Same rule as the Settings picker: Polished is not selectable without the model.
-        if level == .polished, !CleanupAvailability.isAvailable { throw IntentFailure.polishedUnavailable }
+        // That model is Apple Intelligence; with S1-mini chosen, Polished never needs it.
+        if level == .polished, AppSettings.shared.cleanupEngine == .apple, !CleanupAvailability.isAvailable {
+            throw IntentFailure.polishedUnavailable
+        }
         AppSettings.shared.cleanupMode = level
         return .result()
     }

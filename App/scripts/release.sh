@@ -71,6 +71,7 @@ DEV_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Dev
 if [[ -n "$DEV_ID" ]]; then
     echo "signing with: $DEV_ID"
     "$DIR/scripts/sign-sparkle-framework.sh" "$APP" "$DEV_ID" --timestamp
+    "$DIR/scripts/sign-llama-framework.sh" "$APP" "$DEV_ID" --timestamp
     codesign --force --options runtime --timestamp \
         --entitlements "$DIR/Resources/Internos.entitlements" --sign "$DEV_ID" "$APP"
 else

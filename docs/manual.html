@@ -175,6 +175,16 @@ nav.toc a:hover { text-decoration: underline; }
 </ul>
 <p>Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unavailable, and Light becomes plain filler removal, which works on any Mac that runs Internos.</p>
 
+<h3>Choosing the cleanup model</h3>
+<p><strong>Cleanup model</strong>, under the level, picks which on-device model does the tidying:</p>
+<ul>
+<li><strong>Apple Intelligence</strong> (default): everything described above.</li>
+<li><strong>S1-mini by Superwhisper</strong>: a small model made for one job, turning dictation into written text. On top of filler removal and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses the way you would type them: &ldquo;three fifteen p m&rdquo; becomes &ldquo;3:15pm&rdquo;, &ldquo;jane at example dot com&rdquo; becomes an email address. It does not need Apple Intelligence, and it handles dictations up to about 1,000 characters.</li>
+</ul>
+<p>With S1-mini, <strong>Light</strong> writes standard English and keeps contractions (&ldquo;I can&rsquo;t&rdquo;); <strong>Polished</strong> writes them out (&ldquo;I cannot&rdquo;).</p>
+<p>S1-mini needs its model file, a one-time 484 MB download. Select it, click <strong>Download</strong>, and wait for &ldquo;Installed&rdquo;. The download comes from Hugging Face and is the only thing this feature ever fetches; after that the model runs on your Mac and your dictation goes nowhere. <strong>Remove</strong> deletes the file. Until it is installed, cleanup removes filler words only.</p>
+<p>Check numbers and addresses S1-mini has formatted before you send them. It is right most of the time and occasionally wrong in ways Internos cannot detect, for example an email address with a space where a dot should be. <strong>Copy Last Raw Dictation</strong> always has what was actually recognized.</p>
+
 <h2 id="commandmode">Command mode</h2>
 <p>Command mode rewrites text you've selected, using a spoken instruction. It works in any app that exposes its text to macOS accessibility.</p>
 <ol class="steps">
@@ -236,7 +246,7 @@ nav.toc a:hover { text-decoration: underline; }
 </table></div>
 
 <h3>Processing</h3>
-<p>Smart cleanup level (Off, Light, Polished), Apple Intelligence availability, and a quick reference of the spoken commands.</p>
+<p>Smart cleanup level (Off, Light, Polished), the cleanup model (Apple Intelligence or S1-mini by Superwhisper) with its download and remove buttons, Apple Intelligence availability, and a quick reference of the spoken commands.</p>
 
 <h3>Customizations</h3>
 <p>Replacements and snippets: search, add, edit, enable or disable, delete, and Import/Export for moving your configuration between Macs. If the configuration file on disk is damaged or was written by a newer version of Internos, a notice appears here instead of silently overwriting your data.</p>
@@ -252,7 +262,7 @@ nav.toc a:hover { text-decoration: underline; }
 <p><strong>After an update, old bugs are still there.</strong> Quit and relaunch: replacing the app in Applications does not restart the running copy. Check the version via the About panel.</p>
 
 <h2 id="privacy">Privacy in one paragraph</h2>
-<p>Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network call Internos can make is the optional update check. Full policy: <a href="https://github.com/tksunw/InterNos/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+<p>Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network calls Internos can make are the optional update check and the one-time S1-mini model download, if you click its Download button. Full policy: <a href="https://github.com/tksunw/InterNos/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
 
 </main>
 </body>

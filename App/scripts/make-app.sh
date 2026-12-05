@@ -39,6 +39,23 @@ SPARKLE_FW="${SPARKLE_SLICES[1]}"
 mkdir -p "$APP/Contents/Frameworks"
 cp -R "$SPARKLE_FW" "$APP/Contents/Frameworks/"
 
+# Embed llama.framework (llama.cpp, the runtime for the optional S1-mini cleanup
+# model) the same way, with the same caveat about SwiftPM's artifact path. The
+# upstream macOS slice is universal; Internos is Apple Silicon only, so the
+# x86_64 half is dropped (27.8 MB down to 13.5 MB for b12977).
+LLAMA_SLICES=("$DIR"/.build/artifacts/*/llama/llama.xcframework/macos-*/llama.framework(N))
+if (( ${#LLAMA_SLICES} != 1 )); then
+    echo "error: expected exactly one macOS llama.framework slice, found ${#LLAMA_SLICES}" >&2
+    echo "       under $DIR/.build/artifacts. SwiftPM artifact layout changed?" >&2
+    exit 1
+fi
+cp -R "${LLAMA_SLICES[1]}" "$APP/Contents/Frameworks/"
+LLAMA_BIN="$APP/Contents/Frameworks/llama.framework/Versions/$(readlink "$APP/Contents/Frameworks/llama.framework/Versions/Current")/llama"
+if lipo -archs "$LLAMA_BIN" | grep -qw x86_64; then
+    lipo "$LLAMA_BIN" -thin arm64 -output "$LLAMA_BIN.arm64"
+    mv "$LLAMA_BIN.arm64" "$LLAMA_BIN"
+fi
+
 # App Intents metadata: Shortcuts, Spotlight and Siri discover the intents through
 # Contents/Resources/Metadata.appintents. Xcode generates it for app targets; for a
 # SwiftPM executable we run the same processor over the compiler's const-values
@@ -95,6 +112,7 @@ if [[ -z "$IDENTITY" ]]; then
     IDENTITY="-"
 fi
 "$DIR/scripts/sign-sparkle-framework.sh" "$APP" "$IDENTITY"
+"$DIR/scripts/sign-llama-framework.sh" "$APP" "$IDENTITY"
 codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
 
 echo "built: $APP"

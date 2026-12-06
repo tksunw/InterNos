@@ -2,7 +2,7 @@
 
 **Dictation that stays between us.**
 
-Internos is a macOS menu bar utility for fully on-device voice-to-text: hold a hotkey, speak, release, and the transcription appears at your cursor in whatever app you're using. All speech processing runs on your Mac using Apple's native Speech framework. Internos makes zero network calls in the transcription path — your audio is never transmitted anywhere. Insertion works through a brief clipboard swap, so macOS clipboard services (Universal Clipboard, clipboard managers) can momentarily see the transcript, like any text you copy; see [PRIVACY.md](PRIVACY.md).
+Internos is a macOS menu bar utility for fully on-device voice-to-text: hold a hotkey, speak, release, and the transcription appears at your cursor in whatever app you're using. All speech processing runs on your Mac using Apple's native Speech framework. Internos makes zero network calls in the transcription path — your audio is never transmitted anywhere. Text goes straight into the focused field through the Accessibility API where the app supports it. Where it does not, Internos falls back to a brief clipboard swap, during which macOS clipboard services (Universal Clipboard, clipboard managers) can momentarily see the transcript, like any text you copy; see [PRIVACY.md](PRIVACY.md).
 
 ## Why
 
@@ -12,7 +12,7 @@ Tools like Wispr Flow are excellent, but they send your voice to cloud servers. 
 
 - **macOS 27 (Golden Gate) or later**
 - **Apple Silicon**
-- English (US) in v1
+- Dictation works in every language the on-device recognizer supports; spoken commands and smart cleanup are English only
 
 ## Install
 
@@ -61,7 +61,7 @@ Both lists support search, enable/disable, and JSON import/export (Merge or Repl
 
 ## Smart cleanup (optional, on-device)
 
-Settings → Processing offers an optional cleanup pass powered by Apple's on-device Foundation Models (the Apple Intelligence local LLM — nothing leaves the Mac):
+Settings → Processing offers an optional cleanup pass run by a model on your Mac (nothing leaves it):
 
 - **Off** (default) — exactly what you said, plus your commands and replacements.
 - **Light** — removes "um"/"uh", accidental repetition, and false starts, and applies self-corrections ("Tuesday, actually Wednesday" → "Wednesday").
@@ -69,10 +69,10 @@ Settings → Processing offers an optional cleanup pass powered by Apple's on-de
 
 **Cleanup model** picks which on-device model does the work:
 
-- **Apple Intelligence** (default) — Apple's Foundation Models, as above.
+- **Apple Intelligence** (default) — Apple's on-device Foundation Models, the Apple Intelligence local LLM.
 - **S1-mini by Superwhisper** — an open-weights text normalizer made for dictation, run on your Mac by an embedded [llama.cpp](https://github.com/ggml-org/llama.cpp). Besides filler and self-corrections it writes spoken numbers, dates, times, money, email addresses and web addresses in written form ("three fifteen p m" → "3:15pm"). Light keeps contractions, Polished writes them out. It needs a one-time 484 MB model download from Hugging Face, started from the same Settings pane and verified against a pinned SHA-256; nothing about your dictation is ever sent anywhere. It sometimes gets a number or an address wrong, so check those before sending. English only, 2,000-character cap.
 
-Cleanup is bounded (a deadline that scales with the length of the utterance, 500-character cap) and always fails back to the deterministic text — a model hiccup can never eat your dictation. Longer utterances skip the model and get filler removal only. Snippet contents and replacement outputs never enter the model prompt. Polished needs an Apple-Intelligence-eligible Mac; Light falls back to deterministic filler removal, which runs on any supported Mac.
+Cleanup is bounded (a deadline that scales with the length of the utterance, and a length cap: 500 characters with Apple Intelligence, 2,000 with S1-mini) and always fails back to the deterministic text — a model hiccup can never eat your dictation. Longer utterances skip the model and get filler removal only. Snippet contents and replacement outputs never enter the model prompt. With Apple Intelligence as the cleanup model, Polished needs an Apple-Intelligence-eligible Mac, and Light falls back to deterministic filler removal, which runs on any supported Mac. S1-mini does not need Apple Intelligence for either level.
 
 ## Command mode (v2)
 
@@ -82,8 +82,8 @@ Select text anywhere, hold the **command key** on its own (default Right Command
 
 - **Live preview** — the floating indicator shows your words as they're recognized, while you're still speaking.
 - **"Scratch that"** — say it as its own utterance to delete your previous dictation (or command-mode rewrite). One level, same app only.
-- **Languages** — Settings → Language lists every locale the on-device recognizer supports; switching may trigger a one-time system model download. Spoken commands (new line, snippet, emoji names) remain English for now; your replacements and snippets work in any language.
-- **Spelling** — Settings → Spelling writes English in the spelling you choose (American, British, British (Oxford), Canadian, Australian) whatever English model you dictate with, so an en_AU speaker can get American text. Off ("As recognized") by default; a fixed on-device word table, no model. Snippets, dictionary output and command-mode rewrites are never re-spelled.
+- **Languages** — Settings → General → Language lists every locale the on-device recognizer supports; switching may trigger a one-time system model download. Spoken commands (new line, snippet, emoji names) remain English for now; your replacements and snippets work in any language.
+- **Spelling** — Settings → General → Spelling writes English in the spelling you choose (American, British, British (Oxford), Canadian, Australian) whatever English model you dictate with, so an en_AU speaker can get American text. Off ("As recognized") by default; a fixed on-device word table, no model. Snippets, dictionary output and command-mode rewrites are never re-spelled.
 
 ## Last dictation recovery
 
@@ -108,7 +108,7 @@ If a password field has focus (macOS Secure Input), Internos refuses to inject a
 ## Privacy posture
 
 - No network calls in the transcription path — verifiable with Little Snitch or any packet monitor; your audio never leaves the Mac
-- No accounts, no telemetry, no transcript storage; settings are the only persisted state
+- No accounts, no telemetry, no transcript storage; the only things kept on disk are your settings, your dictionary and snippets, and the S1-mini model file if you download it
 - Insertion prefers the Accessibility API, which bypasses the clipboard entirely. When an app doesn't support it, the fallback briefly places the transcript on the general pasteboard, where macOS services like Universal Clipboard and installed clipboard managers may observe or sync it — that's outside Internos's control. Internos marks the entry with the standard transient/concealed pasteboard types, which well-behaved clipboard managers honor (not guaranteed for all)
 - The speech model is downloaded once by macOS itself (Apple's asset CDN) and shared system-wide
 - The optional S1-mini cleanup model is downloaded only when you click Download in Settings, from Hugging Face, and runs in-process afterwards
@@ -142,7 +142,7 @@ xcrun notarytool store-credentials internos \
   --apple-id you@example.com --team-id TEAMID --password app-specific-password
 ```
 
-Without those, the script still produces a development-signed zip (fine for your own Macs; Gatekeeper will warn anyone else).
+Without a Developer ID certificate the script signs with your development identity. Without usable notary credentials it stops, because an unnotarized DMG looks like a good one until Gatekeeper refuses it on someone else's Mac; `ALLOW_UNNOTARIZED=1 ./scripts/release.sh` builds one anyway for your own Macs. Run the script with the Mac unlocked: `notarytool` cannot read its keychain profile while the screen is locked.
 
 ### The S1-mini engine
 

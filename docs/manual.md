@@ -4,9 +4,9 @@
 
 ## What Internos is
 
-Internos is a macOS menu bar utility for voice dictation. Hold a key, speak, release, and your words appear at the cursor in whatever app you're using. All speech recognition and text processing runs on your Mac using Apple's built-in frameworks. There is no cloud service, no account, and no network traffic in the dictation path.
+Internos is a macOS menu bar utility for voice dictation. Hold a key, speak, release, and your words appear at the cursor in whatever app you're using. All speech recognition and text processing runs on your Mac. Recognition uses Apple's built-in Speech framework; optional cleanup uses Apple Intelligence or, if you choose it, the S1-mini model. There is no cloud service, no account, and no network traffic in the dictation path.
 
-Requirements: macOS 27 (Golden Gate) or later, Apple Silicon. Command mode and the Polished cleanup level also need Apple Intelligence enabled in System Settings; everything else, filler removal included, runs without it.
+Requirements: macOS 27 (Golden Gate) or later, Apple Silicon. Command mode needs Apple Intelligence enabled in System Settings, and so does the Polished cleanup level unless you use the S1-mini model; everything else, filler removal included, runs without it.
 
 ## Getting started
 
@@ -110,12 +110,12 @@ Cleanup tidies your dictation after recognition, entirely on this Mac. Choose a 
 Rules that keep cleanup safe:
 
 - Utterances containing snippets or spoken commands never go through the AI model. They get deterministic filler removal only ("um"/"uh"-class sounds), so the model can never invent text around your snippets.
-- Long utterances (over roughly 500 characters) skip the model and get filler removal only. Asking the model for a faithful revision of a long dictation takes longer than it is worth waiting for, and rushing it was how the model ended up answering dictations instead of tidying them.
+- Long utterances skip the model and get filler removal only: over roughly 500 characters with Apple Intelligence, over 2,000 with S1-mini. Asking the model for a faithful revision of a long dictation takes longer than it is worth waiting for, and rushing it was how the model ended up answering dictations instead of tidying them.
 - If the model is slow or produces something suspicious — a reply rather than a revision, a link you never said, a refusal — Internos falls back to your exact words plus filler removal. A cleanup failure never loses a dictation.
 - Cleanup currently applies to English dictation only. Other languages are inserted exactly as recognized.
 - Your original words are always recoverable: when cleanup changed the text, the menu shows **Copy Last Raw Dictation**.
 
-Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unavailable, and Light becomes plain filler removal, which works on any Mac that runs Internos.
+With Apple Intelligence as the cleanup model, Polished needs an Apple-Intelligence-eligible Mac. Without one it shows as unavailable, and Light becomes plain filler removal, which works on any Mac that runs Internos.
 
 ### Choosing the cleanup model
 
@@ -141,11 +141,11 @@ Three more things to know about S1-mini:
 Command mode rewrites text you've selected, using a spoken instruction. It works in any app that exposes its text to macOS accessibility.
 
 1. Select text in any app.
-2. Hold the **command key** (default Right Command; configurable in Settings).
+2. Hold the **command key** on its own (default Right Command; configurable in Settings) and wait for the start sound, about a fifth of a second. The wait is how Internos tells a command from an ordinary shortcut such as ⌘C.
 3. Speak an instruction: "fix the spelling", "make this friendlier", "make this formal", "translate this to Spanish".
 4. Release. The selection is replaced with the rewritten version.
 
-The selection is read only at the moment you press the key, never in the background. If anything fails (no selection, model timeout, model refusal), your selection is left exactly as it was and the floating panel tells you why. After a rewrite, the original text is available under **Copy Last Raw Dictation** in the menu.
+The selection is read only when you hold the command key to give a command, never in the background. If anything fails (no selection, model timeout, model refusal), your selection is left exactly as it was and the floating panel tells you why. After a rewrite, the original text is available under **Copy Last Raw Dictation** in the menu.
 
 Command mode requires Apple Intelligence. If the command key is set to the same key as the dictation key, command mode is off; Settings shows a warning.
 
@@ -226,7 +226,7 @@ Replacements and snippets: search, add, edit, enable or disable, delete, and Imp
 
 **Snippet or replacement doesn't fire.** Check it's enabled in Customizations, and say the name the way you defined it. For spelled-letter names, variants are matched automatically.
 
-**Cleanup does nothing.** Check the level in Settings → Processing — it ships **Off**, so a fresh install inserts every "um" exactly as you said it. If the level is Light or Polished and fillers still survive, check that the recognition language is English. Utterances containing snippets or commands, and utterances over roughly 500 characters, intentionally get filler removal only.
+**Cleanup does nothing.** Check the level in Settings → Processing — it ships **Off**, so a fresh install inserts every "um" exactly as you said it. If the level is Light or Polished and fillers still survive, check that the recognition language is English. Utterances containing snippets or commands, and utterances over the length limit (roughly 500 characters with Apple Intelligence, 2,000 with S1-mini), intentionally get filler removal only.
 
 **Getting a log for a bug report.** Internos writes short diagnostic lines to the macOS system log: what happened (recording started, cleanup applied or fell back, inserted, refused), timings, character counts and error types. Never the words you dictated. In Terminal:
 

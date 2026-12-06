@@ -161,11 +161,9 @@ final class StatusItemController: NSObject, StatusPresenting {
     @objc private func showAbout() {
         // Menu-bar-only app: without activate the panel opens behind the frontmost app.
         NSApp.activate(ignoringOtherApps: true)
-        // Third-party notices live in the credits box; VarCon's BSD clause and
-        // llama.cpp's MIT license require reproducing them with the binary, and
-        // S1-mini's license requires naming it.
+        // Third-party notices live in the credits box: see ThirdPartyNotices.
         let credits = NSAttributedString(
-            string: SpellingNormalizer.varconNotice + "\n\n" + S1MiniNotices.text,
+            string: ThirdPartyNotices.aboutCredits,
             attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }

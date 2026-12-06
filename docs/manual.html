@@ -90,6 +90,7 @@ nav.toc a:hover { text-decoration: underline; }
 
 <h3>Install</h3>
 <p>Download the DMG from the <a href="https://github.com/tksunw/InterNos/releases">releases page</a>, drag Internos to Applications, and launch it. Internos lives in the menu bar (a waveform-and-mic icon); it has no Dock icon.</p>
+<p><strong>Check for Updates…</strong> in the menu bar downloads, installs, and relaunches Internos in place, no manual replacement needed. For a manual DMG install: replace the app in Applications, then quit and relaunch Internos. Replacing the file does not restart the running copy.</p>
 <div class="note"><strong>When updating:</strong> replace the app in Applications, then quit and relaunch Internos. Replacing the file does not restart the running copy.</div>
 
 <h3>Permissions</h3>
@@ -100,7 +101,7 @@ nav.toc a:hover { text-decoration: underline; }
 <tr><td>Input Monitoring</td><td>Detects the dictation key anywhere in macOS</td></tr>
 <tr><td>Accessibility</td><td>Inserts the transcribed text at your cursor</td></tr>
 </table></div>
-<p>If Input Monitoring is granted while Internos is running, macOS requires an app restart before key detection works. The setup window offers a Restart button for exactly this case.</p>
+<p>If Input Monitoring is granted while Internos is running, macOS requires an app restart before the key detection works. The setup window offers a Restart button for exactly this case.</p>
 
 <h3>The speech model</h3>
 <p>On first run, Internos asks macOS to download the speech model for your language. This is a one-time system download, stored by macOS and shared across apps. Internos itself never talks to the network for this.</p>
@@ -248,7 +249,7 @@ nav.toc a:hover { text-decoration: underline; }
 <tr><td>Spelling</td><td>Written English spelling: As recognized (default), American, British, British (Oxford), Canadian, Australian. English recognition languages only</td></tr>
 <tr><td>Play sounds</td><td>Start/success/error sounds</td></tr>
 <tr><td>Launch at login</td><td>Start Internos when you log in</td></tr>
-<tr><td>Check for updates at launch</td><td>Off by default. When on, one request to GitHub at startup; this is the only automatic network call Internos can make</td></tr>
+<tr><td>Check for updates automatically</td><td>Off by default. When on, checks GitHub about once a day and offers to download and install new versions in place. Internos also asks once, on second launch, whether to turn this on</td></tr>
 </table></div>
 
 <h3>Processing</h3>
@@ -263,12 +264,16 @@ nav.toc a:hover { text-decoration: underline; }
 <p><strong>Command mode says "Select some text first" although text is selected.</strong> The frontmost app doesn't expose its selection to macOS accessibility. Most native apps do; some Electron apps and browsers don't. Try it in TextEdit to confirm command mode itself works.</p>
 <p><strong>Snippet or replacement doesn't fire.</strong> Check it's enabled in Customizations, and say the name the way you defined it. For spelled-letter names, variants are matched automatically.</p>
 <p><strong>Cleanup does nothing.</strong> Check the level in Settings → Processing — it ships <strong>Off</strong>, so a fresh install inserts every "um" exactly as you said it. If the level is Light or Polished and fillers still survive, check that the recognition language is English. Utterances containing snippets or commands, and utterances over the length limit (roughly 500 characters with Apple Intelligence, 2,000 with S1-mini), intentionally get filler removal only.</p>
+<p><strong>S1-mini download fails.</strong> Settings → Processing shows the reason next to a <strong>Try Again</strong> button. "Didn't finish" is the connection; "refused" is the download server, so wait and retry. A checksum mismatch means the file arrived damaged or altered: Internos deletes it and never loads it. Until the row says "Installed", cleanup removes filler words only.</p>
+<p><strong>S1-mini is selected but numbers and addresses stay as spoken.</strong> The model did not run on that dictation, or its answer was thrown away. In order of likelihood: the model is not installed (the row says "Not downloaded"); the level is Off; the dictation was over 2,000 characters, contained a snippet or spoken command, or was not in English; or the answer was late or failed a check (a number or address you never said), in which case Internos keeps your words and removes fillers only. The log says which:</p>
+<pre><code>log show --predicate 'subsystem == "net.timkennedy.internos"' --last 5m | grep cleanup</code></pre>
+<p><code>cleanup applied</code> means the model's text was used, <code>cleanup fallback</code> that it was late or rejected, <code>cleanup skipped</code> that the model was never asked. A fallback on the first dictation after installing an update can happen: the model takes about five seconds to get ready the first time.</p>
 <p><strong>Getting a log for a bug report.</strong> Internos writes short diagnostic lines to the macOS system log: what happened (recording started, cleanup applied or fell back, inserted, refused), timings, character counts and error types. Never the words you dictated. In Terminal:</p>
 <pre><code>log show --predicate 'subsystem == "net.timkennedy.internos"' --last 1h</code></pre>
-<p><strong>After an update, old bugs are still there.</strong> Quit and relaunch: replacing the app in Applications does not restart the running copy. Check the version via the About panel.</p>
+<p><strong>After an update, old bugs are still there.</strong> If you updated via Check for Updates, the app already relaunched; check the version via the About panel. If you replaced the app in Applications manually, quit and relaunch: replacing the file does not restart the running copy.</p>
 
 <h2 id="privacy">Privacy in one paragraph</h2>
-<p>Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network calls Internos can make are the optional update check and the one-time S1-mini model download, if you click its Download button. Full policy: <a href="https://github.com/tksunw/InterNos/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+<p>Speech recognition, cleanup, and command mode all run on your Mac. Internos stores only your settings and customizations, never transcripts or audio. The last-dictation buffer lives in memory and dies with the process. Insertion prefers a direct accessibility path that bypasses the clipboard entirely; when an app forces the clipboard fallback, the transcript is briefly on the pasteboard where clipboard managers or Universal Clipboard could see it, as with any copied text. The only network calls Internos can make are update checks (automatic checks if you turned that setting on, or a manual Check for Updates from the menu) and the one-time S1-mini model download, if you click its Download button. Full policy: <a href="https://github.com/tksunw/InterNos/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
 
 </main>
 </body>

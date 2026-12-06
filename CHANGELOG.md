@@ -9,6 +9,11 @@ All notable changes to Internos are documented here. The format follows
 ### Fixed
 
 - About panel: the license notices no longer break mid-sentence. They were stored wrapped at 75 columns and the panel wrapped them again.
+- About panel: Sparkle's license notice is now included. The update framework has been embedded since 2.1.0 without one.
+
+### Changed
+
+- Documentation brought up to date with 2.x and 3.0: README, privacy policy, manual (which gains S1-mini troubleshooting entries), and the requirements document.
 
 ## [3.0.0] - 2026-12-05
 

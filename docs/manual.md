@@ -228,6 +228,16 @@ Replacements and snippets: search, add, edit, enable or disable, delete, and Imp
 
 **Cleanup does nothing.** Check the level in Settings → Processing — it ships **Off**, so a fresh install inserts every "um" exactly as you said it. If the level is Light or Polished and fillers still survive, check that the recognition language is English. Utterances containing snippets or commands, and utterances over the length limit (roughly 500 characters with Apple Intelligence, 2,000 with S1-mini), intentionally get filler removal only.
 
+**S1-mini download fails.** Settings → Processing shows the reason next to a **Try Again** button. "Didn't finish" is the connection; "refused" is the download server, so wait and retry. A checksum mismatch means the file arrived damaged or altered: Internos deletes it and never loads it. Until the row says "Installed", cleanup removes filler words only.
+
+**S1-mini is selected but numbers and addresses stay as spoken.** The model did not run on that dictation, or its answer was thrown away. In order of likelihood: the model is not installed (the row says "Not downloaded"); the level is Off; the dictation was over 2,000 characters, contained a snippet or spoken command, or was not in English; or the answer was late or failed a check (a number or address you never said), in which case Internos keeps your words and removes fillers only. The log says which:
+
+```
+log show --predicate 'subsystem == "net.timkennedy.internos"' --last 5m | grep cleanup
+```
+
+`cleanup applied` means the model's text was used, `cleanup fallback` that it was late or rejected, `cleanup skipped` that the model was never asked. A fallback on the first dictation after installing an update can happen: the model takes about five seconds to get ready the first time.
+
 **Getting a log for a bug report.** Internos writes short diagnostic lines to the macOS system log: what happened (recording started, cleanup applied or fell back, inserted, refused), timings, character counts and error types. Never the words you dictated. In Terminal:
 
 ```

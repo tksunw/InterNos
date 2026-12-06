@@ -1,6 +1,6 @@
 # PRD: Internos — Local Voice-to-Text for macOS
 
-**Status:** Draft v0.2 *(revised 2026-07-02 after multi-source technical validation — see §14)*
+**Status:** v1 requirements, Draft v0.2 *(revised 2026-07-02 after multi-source technical validation — see §14)*, kept as the record of the original decisions. The shipped product is 3.0 (2026-12). Sections 1 to 5 and 7 to 14 are the v1 text; a line marked **Since** says where a later release changed it. §6 lists what was built after v1. `CHANGELOG.md` is the release-by-release record.
 **Owner:** Tim Kennedy
 **Name:** Internos *(Latin "inter nos" — "between us")*
 **Tagline (working):** *Internos — dictation that stays between us.*
@@ -44,6 +44,8 @@ There's a gap for privacy-conscious professionals (security engineers, healthcar
 - Windows/Linux support. This is a macOS-native bet.
 - iOS companion app (though architecture should not preclude it later — you already have the muscle memory from GLP Health Journey).
 
+**Since:** two of these were built later. Multi-language recognition shipped in 2.0, and vocabulary handling shipped in 1.2 as a deterministic replacement pass after transcription (not at the recognition layer, and not through a model). The other four still stand.
+
 ---
 
 ## 4. Target User
@@ -59,12 +61,12 @@ Primary persona: **privacy-conscious power users** — the kind of person who re
 ## 5. Core User Flow
 
 1. User is in any app (Mail, Slack, a terminal, whatever) with a text cursor active.
-2. User presses and holds the configured hotkey (default suggestion: a rarely-used combo like `Fn` held, or `Right Option` double-tap — needs testing for conflicts with system shortcuts).
+2. User presses and holds the configured hotkey (default suggestion: a rarely-used combo like `Fn` held, or `Right Option` double-tap — needs testing for conflicts with system shortcuts). **Since 1.0:** the default is Right Option held.
 3. A small floating indicator appears (waveform or pulsing dot) near the cursor or in a fixed corner, confirming recording is active.
 4. User speaks. Release the hotkey (or tap again if using toggle mode) to stop.
 5. Internos transcribes the captured audio buffer on-device.
-6. Text is inserted at the cursor via simulated keystrokes or clipboard-paste-and-restore, and the indicator disappears.
-7. If transcription is empty or fails, **or if macOS Secure Input is active** (which blocks the paste/keystroke insertion — see §7), the indicator shows a brief error state and nothing is inserted (no silent partial garbage text). The transcript should be recoverable (e.g., left on the clipboard or in the history log) rather than lost.
+6. Text is inserted at the cursor via simulated keystrokes or clipboard-paste-and-restore, and the indicator disappears. **Since 2.0:** written directly through the Accessibility API where the app supports it, with the clipboard swap as the fallback.
+7. If transcription is empty or fails, **or if macOS Secure Input is active** (which blocks the paste/keystroke insertion — see §7), the indicator shows a brief error state and nothing is inserted (no silent partial garbage text). The transcript should be recoverable (e.g., left on the clipboard or in the history log) rather than lost. **Since 1.2:** there is no history log and never will be (see "Permanent non-goal" in §6); recovery is the clipboard plus the one-transcript in-memory buffer.
 
 ---
 
@@ -93,6 +95,8 @@ replacement output is never re-processed or sent to the model:
 - **Smart cleanup** — optional on-device Foundation Models pass (Off/Light/Polished,
   default Off), one fresh `LanguageModelSession` per utterance, 2 s deadline,
   4,000-char input cap, output validation, soft fallback to deterministic text.
+  **Since:** the cap went to 1,000 in 2.0 and 500 in 2.2.1 (measured against
+  the live model), and the deadline grows by 2 ms per character.
   Covers filler removal and self-correction ("backtrack") behavior.
   **Off by default is intentional for 2.0** (decided 2026-07-15): the v2 beta cycle
   surfaced five model-drift modes (translation of non-English input, fragment
@@ -108,6 +112,26 @@ replacement output is never re-processed or sent to the model:
   quotes, parentheses, and a `literal` escape.
 - **Volatile last-transcript recovery** — Copy/Paste/Copy Raw/Clear Last Dictation
   menu items backed by a memory-only store (deliberately not a persisted history).
+
+### Implemented in 2.x (2026-07 to 2026-10)
+
+- **Command mode (2.0)** — a second modifier key rewrites the selected text by
+  spoken instruction, through Foundation Models, replacing the selection in
+  place. Listed below as a stretch item in the v1 text. Since 2.3 it needs a
+  0.2 s solo hold of the key, so an ordinary shortcut never starts it.
+- **Accessibility-direct insertion (2.0)** — the transcript is written into the
+  focused element; the clipboard swap is the fallback. Chromium-based apps
+  report success without inserting, so they go straight to the fallback (2.1),
+  and every direct write is read back before it is trusted (2.1.2).
+- **Live preview and "scratch that" (2.0)** — volatile results shown in the
+  indicator while speaking; a spoken one-level undo of the last insertion.
+- **Multi-language recognition (2.0)** — every locale the recognizer supports.
+  Spoken commands, smart cleanup and command mode stay English.
+- **In-place updates (2.1)** — Sparkle, EdDSA-signed, checks opt-in.
+- **macOS 27 floor and Shortcuts actions (2.2)** — Toggle Dictation, Paste Last
+  Dictation, Set Cleanup Level; none returns transcript text.
+- **Spelling convention (2.4)** — written English spelling chosen separately
+  from the recognition accent, from a fixed word table (`docs/specs/spelling-convention.md`).
 
 ### Implemented in 3.0 (2026-12): second cleanup engine
 
@@ -128,9 +152,9 @@ replacement output is never re-processed or sent to the model:
 - **Network:** the model download is the third and last network use, beside
   the update check and update download. Nothing is fetched in the dictation path.
 
-### Stretch (v2+, not built)
+### Stretch (not built)
 
-- **Command mode** — a separate hotkey to transform highlighted text by voice (rewrite / fix / translate), inserting inline or replacing the selection. This is Wispr Flow's "Command Mode." Explicitly a **v2+ non-goal** for now, but named so the architecture doesn't preclude it.
+- ~~**Command mode** — a separate hotkey to transform highlighted text by voice (rewrite / fix / translate), inserting inline or replacing the selection.~~ Built in 2.0; see above.
 - Per-app formatting profiles (e.g., no auto-capitalization in a terminal, markdown-friendly formatting in Notes).
 
 ### Permanent non-goal: transcript history
@@ -143,7 +167,7 @@ Persistent transcript history (even opt-in, even encrypted, even local-only) is 
 
 **Analogy:** picture three stations on an assembly line — a **microphone tap** (raw audio in), a **transcription engine** (Apple's `SpeechAnalyzer` doing the work), and a **typist** (the insertion layer putting text where it belongs). Your app is mostly the wiring and UI around stations Apple already built and maintains; that's the leverage.
 
-- **Language/Frameworks:** Swift, SwiftUI for settings/menu bar UI, `AppKit` interop where SwiftUI doesn't reach (global event monitoring, `NSStatusItem`).
+- **Language/Frameworks:** Swift, SwiftUI for settings/menu bar UI, `AppKit` interop where SwiftUI doesn't reach (global event monitoring, `NSStatusItem`). **Since:** two third-party components are embedded, Sparkle for updates (2.1) and llama.cpp for the optional S1-mini cleanup model (3.0). Neither is in the transcription path.
 - **Audio capture:** `AVAudioEngine` with an input tap, converted to the format `SpeechAnalyzer` expects, then yielded as `AnalyzerInput`. **Footgun to validate in the spike:** the buffer format must match `SpeechTranscriber.bestAvailableAudioFormat` — hardware input is often 48 kHz, and a format mismatch causes transcription to **silently return nothing** rather than error. Get this right first.
 - **Transcription:** `SpeechAnalyzer` + `SpeechTranscriber` module (Speech framework, macOS 26+). Handle both volatile (in-progress) and finalized results if you want a live-preview feel; for a hotkey-hold-and-release flow you may only need finalized results, which simplifies things considerably.
 - **Model assets:** `AssetInventory.assetInstallationRequest` to ensure the transcription model is present on first run; models can be shared across apps once downloaded once on a device.
@@ -152,22 +176,23 @@ Persistent transcript history (even opt-in, even encrypted, even local-only) is 
   - **Clipboard swap:** copy current clipboard, set clipboard to transcribed text, simulate ⌘V, restore original clipboard. Reliable across almost all apps, slight risk of visible clipboard flicker or race conditions with fast typers. **Note: the ⌘V is itself synthesized, so this is NOT immune to Secure Input** — it is not the "safe" option the earlier draft implied.
   - **Synthetic keystrokes via CGEvent:** types the text out character-by-character. More "native" feeling but slower for long transcripts and can trip up in apps with custom text handling (like some Electron apps).
   - Recommendation: start with clipboard-swap for MVP reliability, keep CGEvent as a fallback/option. Both require **Accessibility**.
+  - **Since 2.0:** a third approach comes first, writing `kAXSelectedTextAttribute` on the focused element. It synthesizes no keystroke and never touches the clipboard. The Secure Input preflight still runs before any insertion, and the clipboard swap remains the fallback.
 - **Secure Input (`EnableSecureEventInput`):** macOS blocks synthetic keystroke injection (including a synthesized ⌘V) while focus is in a password/sensitive field. It can also get **stuck enabled** when a background app requests it and never releases it (password managers, iTerm/Terminal are common offenders), which kills injection system-wide until resolved. Internos must **detect this before inserting** (`IsSecureEventInputEnabled()`), fail loud, and preserve the transcript rather than dropping it (F4a).
 - **Permissions (up to three distinct TCC grants, each its own System Settings pane):**
   - **Microphone** (`NSMicrophoneUsageDescription`) — audio capture.
   - **Input Monitoring** — the `CGEventTap` hotkey listener. Check/request via `CGPreflightListenEventAccess()` / `CGRequestListenEventAccess()`. *This was omitted in v0.1.*
   - **Accessibility** (`AXIsProcessTrustedWithOptions`, System Settings → Privacy & Security → Accessibility) — synthetic keystroke/paste insertion.
   - A silently-denied permission is the single most common failure mode for this class of app; all three need clear first-run onboarding. (If you ever switch the hotkey to an `NSEvent` global monitor, that folds hotkey detection into the Accessibility grant and drops the Input Monitoring requirement — a design trade-off, not a free simplification.)
-- **Persistence:** Minimal — settings only, via `UserDefaults` or a tiny SwiftData store if you want it queryable later (consistent with your GLP Health Journey stack).
+- **Persistence:** Minimal — settings only, via `UserDefaults` or a tiny SwiftData store if you want it queryable later (consistent with your GLP Health Journey stack). **Since:** settings are in `UserDefaults`; replacements and snippets are in a JSON file (1.2); the S1-mini model file is stored if the user downloads it (3.0). Still no transcripts and no audio.
 
 ---
 
 ## 8. Platform Requirements
 
-- **macOS 26 (Tahoe) or later** — hard requirement, since `SpeechAnalyzer`/`SpeechTranscriber` don't exist on earlier OS versions. `SFSpeechRecognizer` (the legacy API) could serve as a fallback for older OS versions, but that reopens questions about accuracy/latency parity and is worth treating as an explicit v2 decision rather than baking in now.
+- **macOS 26 (Tahoe) or later** — hard requirement, since `SpeechAnalyzer`/`SpeechTranscriber` don't exist on earlier OS versions. `SFSpeechRecognizer` (the legacy API) could serve as a fallback for older OS versions, but that reopens questions about accuracy/latency parity and is worth treating as an explicit v2 decision rather than baking in now. **Since 2.2 (2026-09-20):** the floor is macOS 27; no legacy fallback was built.
 - **Apple Silicon** — on-device model performance is a major differentiator on Apple Silicon; Intel support is a separate discussion (likely not worth the engineering time given the OS floor already excludes most Intel Macs still in service).
-- **Language: `en-US` only for v1** — matches the actual user set (Tim + family). Confirm `en-US` is present in `SpeechTranscriber.supportedLocales` / installed-locale check on first run.
-- **Foundation Models (only if the stretch cleanup pass is built):** additionally requires an Apple-Intelligence-eligible device with the feature enabled — a runtime gate *beyond* the OS-version floor. The core transcription path does not depend on it.
+- **Language: `en-US` only for v1** — matches the actual user set (Tim + family). Confirm `en-US` is present in `SpeechTranscriber.supportedLocales` / installed-locale check on first run. **Since 2.0:** any locale the recognizer supports.
+- **Foundation Models (only if the stretch cleanup pass is built):** additionally requires an Apple-Intelligence-eligible device with the feature enabled — a runtime gate *beyond* the OS-version floor. The core transcription path does not depend on it. **Since:** built (1.2). It gates command mode and, with the Apple cleanup model, the Polished level; the S1-mini cleanup model (3.0) does not need it.
 
 ---
 
@@ -194,7 +219,7 @@ Since this isn't being built against a team OKR, "success" is probably better fr
 
 | Risk / Question | Notes |
 |---|---|
-| Custom vocabulary: API present but **inert** *(resolved by spike, 2026-07-02)* | `AnalysisContext.contextualStrings` **does exist** in the macOS 26 SDK (the v0.1 "no such API" claim was wrong), but empirically has **no effect** on `SpeechTranscriber` output (tested: "Internos" still misrecognized with the term supplied). A full custom-LM path exists via `DictationTranscriber.ContentHint.customizedLanguage`, but that module finalized poorly and was less accurate in testing. **Decision:** treat recognition-layer vocabulary as unavailable for v1; a user dictionary would be a Foundation Models find-and-replace pass. See `Spike/FINDINGS.md`. |
+| Custom vocabulary: API present but **inert** *(resolved by spike, 2026-07-02)* | `AnalysisContext.contextualStrings` **does exist** in the macOS 26 SDK (the v0.1 "no such API" claim was wrong), but empirically has **no effect** on `SpeechTranscriber` output (tested: "Internos" still misrecognized with the term supplied). A full custom-LM path exists via `DictationTranscriber.ContentHint.customizedLanguage`, but that module finalized poorly and was less accurate in testing. **Decision:** treat recognition-layer vocabulary as unavailable for v1; a user dictionary would be a Foundation Models find-and-replace pass. See `Spike/FINDINGS.md`. **Since 1.2:** built as a deterministic replacement pass, no model. |
 | **Secure Input blocks text insertion** *(new)* | macOS Secure Input blocks synthesized keystrokes **including the ⌘V used by clipboard-swap** — so the "safe" MVP path is not immune. It can also get stuck enabled by a backgrounded app. Must detect (`IsSecureEventInputEnabled()`) and fail loud (F4a). |
 | Global hotkey conflicts | Need to test against common app shortcuts and system-reserved combos before picking a default. A `listenOnly` `CGEventTap` observes but does not consume the key, so the hotkey still reaches the frontmost app — pick a combo that's inert there. |
 | Permission friction (now up to **three**) | Microphone + Input Monitoring + Accessibility, each a separate TCC grant. This class of app is the #1 support-ticket generator for exactly this reason — budget real design time for a staged, three-step onboarding. |
@@ -214,11 +239,13 @@ Since this isn't being built against a team OKR, "success" is probably better fr
 5. **Polish pass:** Error states (incl. Secure Input), launch-at-login, icon/branding, sign + notarize for direct download.
 6. **Dogfood:** Daily-drive it yourself for 1–2 weeks before deciding on wider distribution.
 
+**Since:** all six are done. 1.0.0 was released on 2026-07-02 and the repository is public.
+
 ---
 
 ## 13. Open Decisions For You
 
-- Push-to-talk vs. toggle as the default interaction (or support both from day one).
+- ~~Push-to-talk vs. toggle as the default interaction (or support both from day one).~~ — **decided:** both shipped in 1.0; push-to-talk is the default.
 - ~~Direct distribution vs. App Store~~ — **decided: direct download** (signed + notarized, GitHub Releases, possibly TestFlight for beta). See §11.
 
 ---

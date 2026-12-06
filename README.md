@@ -74,11 +74,11 @@ Settings → Processing offers an optional cleanup pass run by a model on your M
 
 Cleanup is bounded (a deadline that scales with the length of the utterance, and a length cap: 500 characters with Apple Intelligence, 2,000 with S1-mini) and always fails back to the deterministic text — a model hiccup can never eat your dictation. Longer utterances skip the model and get filler removal only. Snippet contents and replacement outputs never enter the model prompt. With Apple Intelligence as the cleanup model, Polished needs an Apple-Intelligence-eligible Mac, and Light falls back to deterministic filler removal, which runs on any supported Mac. S1-mini does not need Apple Intelligence for either level.
 
-## Command mode (v2)
+## Command mode
 
 Select text anywhere, hold the **command key** on its own (default Right Command, configurable), wait for the start sound, speak an instruction — "fix the spelling", "make this friendlier", "turn this into bullet points" — and release. The selection is rewritten in place by Apple Intelligence's on-device model. Nothing leaves the Mac; the selection is read only when you hold the command key to give a command (about a fifth of a second in, once it is clear the key isn't part of an ordinary shortcut), never in the background. Any failure (no Apple Intelligence, timeout, model refusal) changes nothing — your selection stays exactly as it was. The original text is recoverable from **Copy Last Raw Dictation** after a rewrite.
 
-## Live preview, scratch that, and languages (v2)
+## Live preview, scratch that, and languages
 
 - **Live preview** — the floating indicator shows your words as they're recognized, while you're still speaking.
 - **"Scratch that"** — say it as its own utterance to delete your previous dictation (or command-mode rewrite). One level, same app only.
@@ -171,6 +171,8 @@ Rerun the first after bumping the llama.cpp pin: its C API changes between relea
 **S1-mini by Superwhisper.** The optional second cleanup model is S1-mini by Superwhisper, a derivative of Qwen3-0.6B (Copyright 2024 Alibaba Cloud), released under the Apache License 2.0 with an additional naming term. Internos does not redistribute the weights: the app downloads the unmodified `s1-mini-q4_k_m.gguf` from [superwhisper/s1-mini-GGUF](https://huggingface.co/superwhisper/s1-mini-GGUF) at a pinned revision when you ask it to. Its [LICENSE](https://huggingface.co/superwhisper/s1-mini-GGUF/blob/main/LICENSE) and NOTICE apply to that file.
 
 **llama.cpp.** The app bundle embeds `llama.framework`, an unmodified build of [llama.cpp](https://github.com/ggml-org/llama.cpp) (release b12977), MIT License, Copyright (c) 2023-2026 The ggml authors. The full notice is in the app's About panel.
+
+**Sparkle.** The app bundle embeds `Sparkle.framework`, an unmodified build of [Sparkle](https://sparkle-project.org) (2.10.0), which handles Check for Updates. MIT License, Copyright (c) 2006-2013 Andy Matuschak and the other holders named in its license. It includes bsdiff (Colin Percival), sais-lite (Yuta Mori), Ed25519 (Orson Peters) and SUSignatureVerifier (Mark Hamlin) under their own permissive licenses. The full text is Sparkle's [LICENSE](https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE) and is reproduced in the app's About panel.
 
 The spelling tables (`App/Sources/SpellingTable.generated.swift`) are derived from VarCon (Variant Conversion Info), part of [SCOWL](http://wordlist.aspell.net), by Kevin Atkinson and Benjamin Titze. The source data and its README are vendored under `App/Data/varcon/`; the table is regenerated with `App/scripts/generate-spelling-table.py`. Its license, reproduced from that README as required (also shown in the app's About panel):
 

@@ -6,6 +6,10 @@ All notable changes to Internos are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- About panel: the license notices no longer break mid-sentence. They were stored wrapped at 75 columns and the panel wrapped them again.
+
 ## [3.0.0] - 2026-12-05
 
 ### Added
